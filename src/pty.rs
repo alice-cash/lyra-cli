@@ -56,6 +56,23 @@ pub fn run(program: &OsString, args: &[OsString]) -> io::Result<u32> {
         }
     });
 
+    // Window size -> PTY: check a few times a second.
+    let master = pair.master; // the resize thread now owns it
+    std::thread::spawn(move || {
+        let mut last = (cols, rows);
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            let Ok((cols, rows)) = crossterm::terminal::size() else {
+                continue;
+            };
+            if (cols, rows) != last {
+                last = (cols, rows);
+                let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
+                let _ = master.resize(size);
+            }
+        }
+    });
+
     let mut stdout = io::stdout();
     let mut buf = [0u8; 4096];
     loop {
