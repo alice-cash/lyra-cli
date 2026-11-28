@@ -1,8 +1,25 @@
 use std::env;
 use std::ffi::OsString;
-use std::io::{self, Read, Write};
+use std::io::{self, IsTerminal, Read, Write};
+
 
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
+
+/// Puts the terminal in raw mode, and restores it when dropped.
+struct RawMode;
+
+impl RawMode {
+    fn enable() -> io::Result<RawMode> {
+        crossterm::terminal::enable_raw_mode()?;
+        Ok(RawMode)
+    }
+}
+
+impl Drop for RawMode {
+    fn drop(&mut self) {
+        let _ = crossterm::terminal::disable_raw_mode();
+    }
+}
 
 /// Runs a command inside a pseudo-terminal and returns its exit code.
 pub fn run(program: &OsString, args: &[OsString]) -> io::Result<u32> {
@@ -18,6 +35,27 @@ pub fn run(program: &OsString, args: &[OsString]) -> io::Result<u32> {
     drop(pair.slave); // so reading can end when the child exits
 
     let mut reader = pair.master.try_clone_reader().map_err(io::Error::other)?;
+
+    let mut writer = pair.master.take_writer().map_err(io::Error::other)?;
+
+    // Only a real terminal has a raw mode (not a pipe).
+    let _raw = if io::stdin().is_terminal() {
+        Some(RawMode::enable()?)
+    } else {
+        None
+    };
+
+    // Keyboard -> PTY, on its own thread so output keeps flowing.
+    std::thread::spawn(move || {
+        let mut stdin = io::stdin();
+        let mut buf = [0u8; 1024];
+        while let Ok(n) = stdin.read(&mut buf) {
+            if n == 0 || writer.write_all(&buf[..n]).is_err() || writer.flush().is_err() {
+                break;
+            }
+        }
+    });
+
     let mut stdout = io::stdout();
     let mut buf = [0u8; 4096];
     loop {
