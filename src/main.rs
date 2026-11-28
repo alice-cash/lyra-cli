@@ -3,9 +3,10 @@ mod config;
 mod seal;
 mod session;
 mod strings;
- 
+mod pty;
+
 use std::env;
-use std::process::{exit, Command};
+use std::process::exit;
 use std::time::Instant;
  
 fn main() -> std::io::Result<()> {
@@ -25,12 +26,12 @@ fn main() -> std::io::Result<()> {
     eprintln!("{}", strings::session_started(&session.dir));
  
     let clock = Instant::now();
-    let status = Command::new(&program).args(&rest).status()?;
-    let summary = strings::summary(status, clock.elapsed());
- 
+    let code = pty::run(&program, &rest)?;
+    let summary = strings::summary(strings::exit_code(code), clock.elapsed());
+
     session.write_new("exit.txt", &format!("{summary}\n"))?;
     seal::seal(&session.dir)?;
     eprintln!("{}", strings::session_ended(&summary));
-    exit(status.code().unwrap_or(1));
+    exit(code as i32);
 }
  

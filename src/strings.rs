@@ -33,4 +33,6 @@ pub fn program_status(name: &str, found: bool) -> String {
     let state = if found { "ok" } else { "MISSING" };
     format!("{state:8}{name}")
 }
- 
+pub fn exit_code(code: u32) -> String {
+    format!("exit code {code}")
+}
