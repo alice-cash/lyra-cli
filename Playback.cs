@@ -1,5 +1,6 @@
 using System.Diagnostics;
-using System.Text.Json;
+
+internal sealed record PlaybackSelection(string[] Ranges, string Reason);
 
 internal static class Playback
 {
@@ -10,25 +11,14 @@ internal static class Playback
         return reader.ReadToEnd();
     }
 
-    private sealed record Selection(string[] Ranges, string Reason);
-
-    public static async Task<string?> Review(string directory, string? destination)
+    public static string? Review(string directory, string? destination)
     {
         Disclosure.Verify(directory, false);
-        using var temp = new TemporaryTsaDirectory();
-        string result = Path.Combine(temp.Path, "selection.json");
-        var start = new ProcessStartInfo("python3");
-        foreach (string arg in new[] { "-I", "-c", Resource("playback.py"),
+        var timeline = PlaybackTimeline.Load(
             Path.Combine(Evidence.PrivateDirectory(directory), Evidence.Output),
-            Path.Combine(Evidence.PublicDirectory(directory), Evidence.Timing), result })
-            start.ArgumentList.Add(arg);
-        using var child = Process.Start(start) ?? throw new IOException(Messages.StartFailed("python3"));
-        await child.WaitForExitAsync();
-        if (child.ExitCode != 0) throw new IOException(Messages.PlaybackFailed);
-        if (!File.Exists(result)) return null;
-
-        var selection = JsonSerializer.Deserialize<Selection>(File.ReadAllBytes(result))
-            ?? throw new InvalidDataException(Messages.BadDisclosure);
+            Path.Combine(Evidence.PublicDirectory(directory), Evidence.Timing));
+        PlaybackSelection? selection = PlaybackViewer.Run(timeline);
+        if (selection == null) return null;
         directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         destination ??= directory + "-redacted-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff");
         Disclosure.Export(directory, destination,

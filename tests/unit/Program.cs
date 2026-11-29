@@ -66,6 +66,38 @@ Run("Malformed witnesses and edited redaction markers are rejected", () =>
     });
 });
 
+Run("Playback preserves transcript byte offsets and timing", () =>
+{
+    string directory = Path.Combine(Path.GetTempPath(), "lyra-playback-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(directory);
+    try
+    {
+        string output = Path.Combine(directory, "output.bin");
+        string timing = Path.Combine(directory, "timing");
+        File.WriteAllBytes(output, [(byte)'A', 0xc3, 0xa9, (byte)'\n', 0xff, 0xef, 0xbf, 0xbd]);
+        File.WriteAllText(timing, "0 80 24\n0 o 1\n10 o 2\n");
+        var timeline = PlaybackTimeline.Load(output, timing);
+        Check(timeline.Length == 5, "Transcript was not decoded into Unicode scalar values");
+        Check(timeline.ByteOffsetAt(0) == 0 && timeline.ByteOffsetAt(1) == 1 &&
+              timeline.ByteOffsetAt(2) == 3 && timeline.ByteOffsetAt(3) == 4 &&
+              timeline.ByteOffsetAt(4) == 5 && timeline.ByteOffsetAt(5) == 8,
+            "Unicode positions do not map to original byte offsets");
+        Check(!timeline.IsPrintableAt(3) && timeline.IsPrintableAt(4),
+            "Invalid UTF-8 bytes should be represented differently from a valid replacement character");
+        Check(timeline.Events.SequenceEqual([new PlaybackEvent(0, 1), new PlaybackEvent(10, 2)]),
+            "Playback timing events were mapped to the wrong transcript positions");
+        Check(timeline.RowAt(3) == 1 && timeline.ColumnAt(3) == 0 &&
+              timeline.LineEnd(0) == 2 && timeline.MoveToColumn(1, 1) == 4,
+            "Playback line navigation is incorrect");
+        Check(timeline.EventAtOrAfter(1) == 1 && timeline.EventAtOrAfter(2) == 2,
+            "Seeking did not find the next output event");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 return failures == 0 ? 0 : 1;
 
 byte[] Encode(byte[] data, bool[] hidden)

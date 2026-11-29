@@ -1,12 +1,18 @@
 """Run after a Release build. Uses the local timestamp authority fixture from signals.py."""
 import hashlib
+import fcntl
 import json
 import os
+import pty
 from pathlib import Path
+import select
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
+import time
 
 from signals import CLI, authority
 
@@ -80,6 +86,31 @@ with tempfile.TemporaryDirectory() as tmp:
     result = run(CLI, "printf", "hello")
     assert "[lyra] sesión " in result.stderr
     session, = (root / ".local/share/lyra/sessions").iterdir()
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    viewer = subprocess.Popen([CLI, "--playback", session], stdin=slave, stdout=slave,
+                              stderr=slave, env=env)
+    os.close(slave)
+    screen = bytearray()
+    sent_quit = False
+    deadline = time.monotonic() + 30
+    while viewer.poll() is None and time.monotonic() < deadline:
+        ready, _, _ = select.select([master], [], [], 0.1)
+        if ready:
+            try:
+                screen.extend(os.read(master, 65536))
+            except OSError:
+                break
+            if not sent_quit and b"Espacio:" in screen:
+                os.write(master, b"q")
+                sent_quit = True
+    try:
+        viewer.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        viewer.kill()
+        raise AssertionError(f"Playback viewer did not exit after Q: {screen[-2000:]!r}")
+    assert viewer.returncode == 0 and sent_quit and b"\x1b[?1049l" in screen, screen[-2000:]
+    os.close(master)
     assert (session / "private/tsa-endpoint").read_text().strip() == endpoint
     assert (session / "private/exit.txt").read_text().startswith("exit code 0 after ")
     assert "," not in (session / "private/exit.txt").read_text()

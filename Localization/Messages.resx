@@ -66,6 +66,15 @@
   <data xml:space="preserve" name="PlaybackFailed">
     <value>Playback verification or generation failed</value>
   </data>
+  <data name="PlaybackTerminalRequired" xml:space="preserve"><value>Playback requires an interactive terminal</value></data>
+  <data name="PlaybackMarkStart" xml:space="preserve"><value>Space: mark start</value></data>
+  <data name="PlaybackConfirmSelection" xml:space="preserve"><value>Space: confirm selection</value></data>
+  <data name="PlaybackPlayPauseRedact" xml:space="preserve"><value>Space: play/pause   R: redact</value></data>
+  <data name="PlaybackExport" xml:space="preserve"><value>Enter: export ({0})</value></data>
+  <data name="PlaybackUndoQuit" xml:space="preserve"><value>U: undo   Q: quit</value></data>
+  <data name="PlaybackExportConfirmation" xml:space="preserve"><value>Export {0} redactions? [y/N]</value></data>
+  <data name="PlaybackRedactConfirmation" xml:space="preserve"><value>Redact {0} bytes? [y/N]</value></data>
+  <data name="PlaybackReason" xml:space="preserve"><value>Reason (included in export):</value></data>
   <data xml:space="preserve" name="ProofIncomplete">
     <value>Session proof incomplete</value>
   </data>

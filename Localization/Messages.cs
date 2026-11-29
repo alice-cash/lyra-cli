@@ -44,6 +44,15 @@ internal static class Messages
     public static string ArchiveLocation => Get();
     public static string BadSalt => Get();
     public static string PlaybackFailed => Get();
+    public static string PlaybackTerminalRequired => Get();
+    public static string PlaybackMarkStart => Get();
+    public static string PlaybackConfirmSelection => Get();
+    public static string PlaybackPlayPauseRedact => Get();
+    public static string PlaybackExport(int count) => Format(nameof(PlaybackExport), count);
+    public static string PlaybackUndoQuit => Get();
+    public static string PlaybackExportConfirmation(int count) => Format(nameof(PlaybackExportConfirmation), count);
+    public static string PlaybackRedactConfirmation(long count) => Format(nameof(PlaybackRedactConfirmation), count);
+    public static string PlaybackReason => Get();
     public static string ProofIncomplete => Get();
     public static string NoHome => Get();
     public static string ScriptRequired => Get();

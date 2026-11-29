@@ -54,7 +54,7 @@ try
     if (args[0] == "--playback")
     {
         if (args.Length is < 2 or > 3) throw new ArgumentException(Messages.Usage);
-        var saved = await Playback.Review(args[1], args.ElementAtOrDefault(2));
+        var saved = Playback.Review(args[1], args.ElementAtOrDefault(2));
         if (saved != null) Console.WriteLine(Messages.SignedExport(saved));
         return 0;
     }

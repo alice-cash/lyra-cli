@@ -124,6 +124,9 @@ beginning or end, and Left and Right to move one character. Space plays or pause
 using recorded output timing. The viewer displays the transcript with control
 characters represented as dots.
 
+The interactive viewer is implemented in C#. Lyra still includes Python for
+standalone export verification and asciicast generation.
+
 Press R, move to the start, press Space, move to the end, and press Space again.
 Type Y to queue the range. Repeat to add more ranges. U removes the last queued range. Press Enter, confirm the export with Y, and enter a reason. The cursor marks a boundary before the
 current character, so move past the last character to include it. Esc cancels

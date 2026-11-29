@@ -14,7 +14,6 @@
   <ItemGroup>
     <Compile Remove="tests/**/*.cs" />
     <InternalsVisibleTo Include="Lyra.UnitTests" />
-    <EmbeddedResource Include="ui/playback.py" LogicalName="playback.py" />
     <EmbeddedResource Include="bundle/verify.py" LogicalName="verify.py" />
     <EmbeddedResource Include="bundle/README.es.md" LogicalName="bundle-readme-es" WithCulture="false" />
     <EmbeddedResource Include="bundle/README.md" LogicalName="bundle-readme" />
