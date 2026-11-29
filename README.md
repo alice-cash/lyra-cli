@@ -121,3 +121,11 @@ in place. Use `lyra --verify-export NEW_DIRECTORY` to check the export and its
 redaction timestamp.
 
 The original checkpoint receipts establish when the original byte commitments existed. Verification checks every byte position against those commitments. It checks visible byte values directly and uses the original leaf commitments for hidden byte values. The redaction receipt separately timestamps the export and its stated reason. The date written by Lyra comes from the recorder clock.
+
+## License
+
+Lyra is licensed under the [GNU General Public License version 3](LICENSE) (GPL-3.0-only).
+
+## AI-assisted development
+
+Lyra is developed with AI assistance. Contributions are reviewed and tested before they’re committed. Repository-specific guidance for coding agents is in [AGENTS.md](AGENTS.md).
