@@ -85,13 +85,13 @@
     <value>util-linux script is required</value>
   </data>
   <data xml:space="preserve" name="AuthorityConfig">
-    <value>Set LYRA_TSA_URL to your RFC 3161 authority's HTTPS endpoint.</value>
+    <value>Set LYRA_TSA_URL to your RFC 3161 authority's HTTP or HTTPS endpoint.</value>
   </data>
   <data xml:space="preserve" name="TrustConfig">
     <value>Set LYRA_TSA_CA to the trusted TSA CA PEM file.</value>
   </data>
   <data xml:space="preserve" name="HttpsRequired">
-    <value>LYRA_TSA_URL requires an HTTPS URL.</value>
+    <value>The TSA server list requires an HTTPS URL.</value>
   </data>
   <data xml:space="preserve" name="MissingCA">
     <value>TSA CA file missing</value>
@@ -153,4 +153,5 @@
   <data name="CheckpointRange" xml:space="preserve"><value>{0} failed for byte offsets [{1}, {2}).</value></data>
   <data name="ChangedByte" xml:space="preserve"><value>{0}: byte changed at offset {1} (zero-based).</value></data>
   <data name="BadDisclosureAt" xml:space="preserve"><value>Invalid disclosure at byte offset {0}.</value></data>
+  <data name="HttpEndpointRequired" xml:space="preserve"><value>The timestamp authority requires an HTTP or HTTPS URL without credentials.</value></data>
 </root>

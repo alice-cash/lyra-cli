@@ -52,6 +52,7 @@ internal static class Messages
     public static string ScriptRequired => Get();
     public static string AuthorityConfig => Get();
     public static string TrustConfig => Get();
+    public static string HttpEndpointRequired => Get();
     public static string HttpsRequired => Get();
     public static string MissingCA => Get();
     public static string Integrity(string name) => Format(nameof(Integrity), name);

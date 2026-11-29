@@ -85,13 +85,13 @@
     <value>Se requiere el programa script de util-linux</value>
   </data>
   <data xml:space="preserve" name="AuthorityConfig">
-    <value>Configure LYRA_TSA_URL con la URL HTTPS de su autoridad de sellado de tiempo RFC 3161.</value>
+    <value>Configure LYRA_TSA_URL con la URL HTTP o HTTPS de su autoridad de sellado de tiempo RFC 3161.</value>
   </data>
   <data xml:space="preserve" name="TrustConfig">
     <value>Configure LYRA_TSA_CA con la ruta al archivo PEM de la autoridad de certificación de confianza.</value>
   </data>
   <data xml:space="preserve" name="HttpsRequired">
-    <value>LYRA_TSA_URL requiere una URL HTTPS.</value>
+    <value>La lista de autoridades requiere una URL HTTPS.</value>
   </data>
   <data xml:space="preserve" name="MissingCA">
     <value>Falta el archivo de la autoridad de certificación de sellado de tiempo</value>
@@ -153,4 +153,5 @@
   <data name="CheckpointRange" xml:space="preserve"><value>Falló {0} para los desplazamientos de bytes [{1}, {2}).</value></data>
   <data name="ChangedByte" xml:space="preserve"><value>{0}: byte modificado en el desplazamiento {1} (desde cero).</value></data>
   <data name="BadDisclosureAt" xml:space="preserve"><value>Divulgación no válida en el byte {0}.</value></data>
+  <data name="HttpEndpointRequired" xml:space="preserve"><value>La autoridad de sellado requiere una URL HTTP o HTTPS sin credenciales.</value></data>
 </root>

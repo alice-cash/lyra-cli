@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {k: v for k, v in os.environ.items() if not k.startswith("LYRA_")}
     env.update(HOME=tmp, PATH=f"{tmp}:{env['PATH']}", LYRA_LANGUAGE="en", GATE_SUFFIX="unused",
                TEST_TSA=str(root / "tsa.cnf"), LYRA_TSA_CA=str(root / "ca.pem"),
-               LYRA_TSA_URL="https://test.invalid", LYRA_CHECKPOINT_SECONDS="1")
+               LYRA_TSA_URL="http://test.invalid", LYRA_CHECKPOINT_SECONDS="1")
     release = root / "continue"
     secret = "LYRA_TEST_SECRET_7348"
     prefix = b"x" * 8192 + b"before:"

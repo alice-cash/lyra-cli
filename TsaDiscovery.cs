@@ -34,7 +34,7 @@ internal static class TsaDiscovery
         using var servers = JsonDocument.Parse(File.ReadAllBytes(json));
         string[] endpoints = servers.RootElement.EnumerateArray()
             .Select(server => server.GetProperty("url").GetString()!)
-            .Where(IsHttps).Distinct(StringComparer.Ordinal).ToArray();
+            .Where(Timestamp.IsEndpoint).Distinct(StringComparer.Ordinal).ToArray();
 
         Console.Error.WriteLine(Messages.TsaProbing(endpoints.Length));
         var results = await Task.WhenAll(endpoints.Select((endpoint, index) => Probe(endpoint, index)));

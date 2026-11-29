@@ -26,10 +26,13 @@ internal static class Timestamp
 
     public static void CheckConfiguration()
     {
-        if (!Uri.TryCreate(Authority, UriKind.Absolute, out var uri) || uri.Scheme != "https")
-            throw new ArgumentException(Messages.HttpsRequired);
+        if (!IsEndpoint(Authority)) throw new ArgumentException(Messages.HttpEndpointRequired);
         CheckTrust();
     }
+
+    internal static bool IsEndpoint(string? endpoint) =>
+        Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+        && uri.Host.Length > 0 && uri.UserInfo.Length == 0;
 
     internal static void SaveTrust(string directory)
     {
@@ -83,7 +86,7 @@ internal static class Timestamp
     internal static async Task<double> Request(string query, string response, string endpoint, string timeout, bool measure = false)
     {
         string elapsed = await RunAsync(true, "curl", "-q", "--silent", "--show-error", "--fail", "--max-time", timeout,
-            "--request", "POST", "--proto", "=https", "--header", "Content-Type: application/timestamp-query",
+            "--request", "POST", "--proto", "=http,https", "--header", "Content-Type: application/timestamp-query",
             "--data-binary", "@" + query, "--write-out", measure ? "%{time_total}" : "",
             "--output", response, "--url", endpoint);
         await RunAsync(true, "openssl", "ts", "-verify", "-queryfile", query, "-in", response, "-CAfile", Trust);

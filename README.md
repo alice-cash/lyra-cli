@@ -11,7 +11,12 @@ with `lyra --version`.
 
 ## Record with timestamps
 
-Set the HTTPS endpoint for an RFC 3161 authority you use and the path to its trusted CA certificate or CA bundle. Obtain the trust anchor independently of the session you are verifying. The authority must support SHA-256 imprints and return its signing certificate and any necessary intermediates. Use a service that accepts the expected request volume.
+Set the HTTP or HTTPS endpoint for an RFC 3161 authority you use and the path to its trusted CA certificate or CA bundle. Obtain the trust anchor independently of the session you are verifying. The authority must support SHA-256 imprints and return its signing certificate and any necessary intermediates. Use a service that accepts the expected request volume.
+
+DigiCert documents `http://timestamp.digicert.com` as its RFC 3161 endpoint.
+Lyra sends only the timestamp query, which includes a digest and nonce, and
+checks the signed response against that query and the trusted CA bundle.
+HTTPS also protects the connection and hides the query from network observers.
 
 Substitute your endpoint and certificate path, then run:
 
@@ -88,7 +93,7 @@ The C# message catalogs are in Localization/Messages.resx and Localization/Messa
 
 ## Find a timestamp authority
 
-Lyra uses the system CA bundle by default. Set `LYRA_TSA_CA` to use a PEM bundle of independently trusted timestamping roots, then run `lyra --find-tsa-server`. Lyra fetches the ai.moda server list and sends an RFC 3161 POST containing a random test imprint to each distinct HTTPS endpoint. It selects the fastest response that verifies against the request and the configured roots.
+Lyra uses the system CA bundle by default. Set `LYRA_TSA_CA` to use a PEM bundle of independently trusted timestamping roots, then run `lyra --find-tsa-server`. Lyra fetches the ai.moda server list and sends an RFC 3161 POST containing a random test imprint to each distinct HTTP or HTTPS TSA endpoint. It selects the fastest response that verifies against the request and the configured roots.
 
 Pass an alternate HTTPS list URL after the flag or set `LYRA_TSA_SERVERS_URL`. Custom lists use the same JSON array of objects with a `url` property. Lyra saves the winner in `$XDG_CONFIG_HOME/lyra/tsa-server`, defaulting to `~/.config/lyra/tsa-server`. Subsequent `--proof` runs use that endpoint unless `LYRA_TSA_URL` is set.
 
