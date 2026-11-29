@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build and package Linux x64
+        run: |
+          package="lyra-${GITHUB_REF_NAME}-linux-x64"
+          dotnet publish lyra.csproj -c Release -r linux-x64 --self-contained true \
+            -p:Version="${GITHUB_REF_NAME#v}" -o "$RUNNER_TEMP/$package"
+          "$RUNNER_TEMP/$package/lyra" --check
+          cp LICENSE README.md "$RUNNER_TEMP/$package/"
+          tar -C "$RUNNER_TEMP" -czf "$package.tar.gz" "$package"
+          sha512sum "$package.tar.gz" > "$package.tar.gz.sha512"
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          package="lyra-${GITHUB_REF_NAME}-linux-x64"
+          gh release create "$GITHUB_REF_NAME" "$package.tar.gz" "$package.tar.gz.sha512" \
+            --verify-tag --draft --title "Lyra $GITHUB_REF_NAME" --generate-notes
