@@ -1,0 +1,139 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data xml:space="preserve" name="Verified">
+    <value>Verified session evidence</value>
+  </data>
+  <data xml:space="preserve" name="VerifiedExport">
+    <value>Verified redacted export</value>
+  </data>
+  <data xml:space="preserve" name="ExpectedDirectory">
+    <value>Expected a directory to verify</value>
+  </data>
+  <data xml:space="preserve" name="ExpectedExport">
+    <value>Expected SESSION NEW_DIRECTORY [OFFSET:LENGTH ...]</value>
+  </data>
+  <data xml:space="preserve" name="ExpectedCommand">
+    <value>Expected a command to record</value>
+  </data>
+  <data xml:space="preserve" name="Found">
+    <value>ok</value>
+  </data>
+  <data xml:space="preserve" name="Missing">
+    <value>MISSING</value>
+  </data>
+  <data xml:space="preserve" name="BadIndex">
+    <value>Invalid proof index</value>
+  </data>
+  <data xml:space="preserve" name="BadTiming">
+    <value>Timing checksum mismatch</value>
+  </data>
+  <data xml:space="preserve" name="ChangedTools">
+    <value>Bundle documentation or verifier changed</value>
+  </data>
+  <data xml:space="preserve" name="WrongLength">
+    <value>Wrong transcript length</value>
+  </data>
+  <data xml:space="preserve" name="WrongCount">
+    <value>Wrong checkpoint count</value>
+  </data>
+  <data xml:space="preserve" name="BadDisclosure">
+    <value>Invalid disclosure</value>
+  </data>
+  <data xml:space="preserve" name="BadEnding">
+    <value>Invalid final checkpoint or witness length</value>
+  </data>
+  <data xml:space="preserve" name="BadCommitment">
+    <value>Private archive commitment mismatch</value>
+  </data>
+  <data xml:space="preserve" name="ChooseExport">
+    <value>Choose a new export directory</value>
+  </data>
+  <data xml:space="preserve" name="ExistingExport">
+    <value>Export destination exists</value>
+  </data>
+  <data xml:space="preserve" name="ArchiveConfig">
+    <value>Set LYRA_ARCHIVE_DIR and LYRA_ARCHIVE_PUBLIC_KEY to a directory and an exported GPG public key.</value>
+  </data>
+  <data xml:space="preserve" name="ArchiveLocation">
+    <value>Choose a separate archive directory outside the session</value>
+  </data>
+  <data xml:space="preserve" name="BadSalt">
+    <value>Invalid archive salt</value>
+  </data>
+  <data xml:space="preserve" name="PlaybackFailed">
+    <value>Playback verification or generation failed</value>
+  </data>
+  <data xml:space="preserve" name="ProofIncomplete">
+    <value>Session proof incomplete</value>
+  </data>
+  <data xml:space="preserve" name="NoHome">
+    <value>HOME is not set</value>
+  </data>
+  <data xml:space="preserve" name="ScriptRequired">
+    <value>util-linux script is required</value>
+  </data>
+  <data xml:space="preserve" name="AuthorityConfig">
+    <value>Set LYRA_TSA_URL to your RFC 3161 authority's HTTPS endpoint.</value>
+  </data>
+  <data xml:space="preserve" name="TrustConfig">
+    <value>Set LYRA_TSA_CA to the trusted TSA CA PEM file.</value>
+  </data>
+  <data xml:space="preserve" name="HttpsRequired">
+    <value>LYRA_TSA_URL requires an HTTPS URL.</value>
+  </data>
+  <data xml:space="preserve" name="MissingCA">
+    <value>TSA CA file missing</value>
+  </data>
+  <data xml:space="preserve" name="Integrity">
+    <value>Integrity check failed for {0}</value>
+  </data>
+  <data xml:space="preserve" name="Range">
+    <value>Invalid byte range {0}, expected zero-based OFFSET:LENGTH</value>
+  </data>
+  <data xml:space="preserve" name="StartFailed">
+    <value>Cannot start {0}</value>
+  </data>
+  <data xml:space="preserve" name="ArchiveFailed">
+    <value>Archive encryption failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="SessionStarted">
+    <value>[lyra] session {0}</value>
+  </data>
+  <data xml:space="preserve" name="ExitSummary">
+    <value>exit code {0} after {1}</value>
+  </data>
+  <data xml:space="preserve" name="CheckpointFailed">
+    <value>[lyra] checkpoint failed: {0}</value>
+  </data>
+  <data xml:space="preserve" name="BadConfig">
+    <value>bad config line: {0}</value>
+  </data>
+  <data xml:space="preserve" name="CannotExecute">
+    <value>cannot execute {0}</value>
+  </data>
+  <data xml:space="preserve" name="ProgramFailed">
+    <value>{0} failed: {1}</value>
+  </data>
+  <data xml:space="preserve" name="Usage">
+    <value>usage: lyra &lt;command&gt; [args...]
+       lyra --check
+       lyra --prove &lt;command&gt; [args...]
+       lyra --redact SESSION NEW_DIRECTORY [OFFSET:LENGTH ...]
+       lyra --verify SESSION | --verify-export DIRECTORY</value>
+  </data>
+  <data name="BundleReadmeResource" xml:space="preserve">
+    <value>bundle-readme</value>
+  </data>
+</root>

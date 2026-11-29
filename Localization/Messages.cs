@@ -1,0 +1,68 @@
+using System.Globalization;
+using System.Resources;
+using System.Runtime.CompilerServices;
+
+internal static class Messages
+{
+    private static readonly ResourceManager Catalog = new("lyra.Localization.Messages", typeof(Messages).Assembly);
+
+    public static void SelectLanguage()
+    {
+        string? language = Environment.GetEnvironmentVariable("LYRA_LANGUAGE");
+        if (string.IsNullOrWhiteSpace(language) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LC_ALL")))
+            language = Environment.GetEnvironmentVariable("LC_MESSAGES");
+        if (string.IsNullOrWhiteSpace(language)) return;
+
+        string name = language.Split('.', '@')[0].Replace('_', '-');
+        try { CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(name); }
+        catch (CultureNotFoundException) { CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture; }
+    }
+
+    public static string BundleReadmeResource => Get();
+
+    private static string Get([CallerMemberName] string key = "") =>
+        Catalog.GetString(key) ?? throw new MissingManifestResourceException(key);
+
+    private static string Format(string key, params object[] values) =>
+        string.Format(CultureInfo.CurrentCulture, Get(key), values);
+
+    public static string Verified => Get();
+    public static string VerifiedExport => Get();
+    public static string ExpectedDirectory => Get();
+    public static string ExpectedExport => Get();
+    public static string ExpectedCommand => Get();
+    public static string Found => Get();
+    public static string Missing => Get();
+    public static string BadIndex => Get();
+    public static string BadTiming => Get();
+    public static string ChangedTools => Get();
+    public static string WrongLength => Get();
+    public static string WrongCount => Get();
+    public static string BadDisclosure => Get();
+    public static string BadEnding => Get();
+    public static string BadCommitment => Get();
+    public static string ChooseExport => Get();
+    public static string ExistingExport => Get();
+    public static string ArchiveConfig => Get();
+    public static string ArchiveLocation => Get();
+    public static string BadSalt => Get();
+    public static string PlaybackFailed => Get();
+    public static string ProofIncomplete => Get();
+    public static string NoHome => Get();
+    public static string ScriptRequired => Get();
+    public static string AuthorityConfig => Get();
+    public static string TrustConfig => Get();
+    public static string HttpsRequired => Get();
+    public static string MissingCA => Get();
+    public static string Integrity(string name) => Format(nameof(Integrity), name);
+    public static string Range(string range) => Format(nameof(Range), range);
+    public static string StartFailed(string program) => Format(nameof(StartFailed), program);
+    public static string ArchiveFailed(string details) => Format(nameof(ArchiveFailed), details);
+    public static string SessionStarted(string directory) => Format(nameof(SessionStarted), directory);
+    public static string ExitSummary(int code, string duration) => Format(nameof(ExitSummary), code, duration);
+    public static string CheckpointFailed(string details) => Format(nameof(CheckpointFailed), details);
+    public static string BadConfig(string line) => Format(nameof(BadConfig), line);
+    public static string CannotExecute(string program) => Format(nameof(CannotExecute), program);
+    public static string ProgramFailed(string program, string details) => Format(nameof(ProgramFailed), program, details);
+    public static string Usage => Get();
+}

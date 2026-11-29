@@ -1,0 +1,139 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data xml:space="preserve" name="Verified">
+    <value>Evidencia de la sesión verificada</value>
+  </data>
+  <data xml:space="preserve" name="VerifiedExport">
+    <value>Exportación censurada verificada</value>
+  </data>
+  <data xml:space="preserve" name="ExpectedDirectory">
+    <value>Indique el directorio que desea verificar</value>
+  </data>
+  <data xml:space="preserve" name="ExpectedExport">
+    <value>Indique SESIÓN DIRECTORIO_NUEVO [DESPLAZAMIENTO:LONGITUD ...]</value>
+  </data>
+  <data xml:space="preserve" name="ExpectedCommand">
+    <value>Indique el comando que desea grabar</value>
+  </data>
+  <data xml:space="preserve" name="Found">
+    <value>ok</value>
+  </data>
+  <data xml:space="preserve" name="Missing">
+    <value>FALTA</value>
+  </data>
+  <data xml:space="preserve" name="BadIndex">
+    <value>Índice de prueba no válido</value>
+  </data>
+  <data xml:space="preserve" name="BadTiming">
+    <value>La suma de verificación de los tiempos no coincide</value>
+  </data>
+  <data xml:space="preserve" name="ChangedTools">
+    <value>Se ha modificado la documentación del paquete o el verificador</value>
+  </data>
+  <data xml:space="preserve" name="WrongLength">
+    <value>La longitud de la transcripción es incorrecta</value>
+  </data>
+  <data xml:space="preserve" name="WrongCount">
+    <value>El número de puntos de control es incorrecto</value>
+  </data>
+  <data xml:space="preserve" name="BadDisclosure">
+    <value>Los datos divulgados no son válidos</value>
+  </data>
+  <data xml:space="preserve" name="BadEnding">
+    <value>El último punto de control o la longitud del testigo no son válidos</value>
+  </data>
+  <data xml:space="preserve" name="BadCommitment">
+    <value>El compromiso criptográfico del archivo privado no coincide</value>
+  </data>
+  <data xml:space="preserve" name="ChooseExport">
+    <value>Elija un directorio nuevo para la exportación</value>
+  </data>
+  <data xml:space="preserve" name="ExistingExport">
+    <value>El destino de la exportación ya existe</value>
+  </data>
+  <data xml:space="preserve" name="ArchiveConfig">
+    <value>Configure LYRA_ARCHIVE_DIR con un directorio y LYRA_ARCHIVE_PUBLIC_KEY con una clave pública GPG exportada.</value>
+  </data>
+  <data xml:space="preserve" name="ArchiveLocation">
+    <value>Elija un directorio de archivo fuera del directorio de la sesión</value>
+  </data>
+  <data xml:space="preserve" name="BadSalt">
+    <value>La sal criptográfica del archivo no es válida</value>
+  </data>
+  <data xml:space="preserve" name="PlaybackFailed">
+    <value>No se pudo verificar o generar la reproducción</value>
+  </data>
+  <data xml:space="preserve" name="ProofIncomplete">
+    <value>La prueba de la sesión está incompleta</value>
+  </data>
+  <data xml:space="preserve" name="NoHome">
+    <value>La variable HOME no está definida</value>
+  </data>
+  <data xml:space="preserve" name="ScriptRequired">
+    <value>Se requiere el programa script de util-linux</value>
+  </data>
+  <data xml:space="preserve" name="AuthorityConfig">
+    <value>Configure LYRA_TSA_URL con la URL HTTPS de su autoridad de sellado de tiempo RFC 3161.</value>
+  </data>
+  <data xml:space="preserve" name="TrustConfig">
+    <value>Configure LYRA_TSA_CA con la ruta al archivo PEM de la autoridad de certificación de confianza.</value>
+  </data>
+  <data xml:space="preserve" name="HttpsRequired">
+    <value>LYRA_TSA_URL requiere una URL HTTPS.</value>
+  </data>
+  <data xml:space="preserve" name="MissingCA">
+    <value>Falta el archivo de la autoridad de certificación de sellado de tiempo</value>
+  </data>
+  <data xml:space="preserve" name="Integrity">
+    <value>Falló la comprobación de integridad de {0}</value>
+  </data>
+  <data xml:space="preserve" name="Range">
+    <value>Intervalo de bytes no válido: {0}. Use DESPLAZAMIENTO:LONGITUD contando desde cero</value>
+  </data>
+  <data xml:space="preserve" name="StartFailed">
+    <value>No se pudo iniciar {0}</value>
+  </data>
+  <data xml:space="preserve" name="ArchiveFailed">
+    <value>No se pudo cifrar el archivo: {0}</value>
+  </data>
+  <data xml:space="preserve" name="SessionStarted">
+    <value>[lyra] sesión {0}</value>
+  </data>
+  <data xml:space="preserve" name="ExitSummary">
+    <value>código de salida {0} tras {1}</value>
+  </data>
+  <data xml:space="preserve" name="CheckpointFailed">
+    <value>[lyra] falló el punto de control: {0}</value>
+  </data>
+  <data xml:space="preserve" name="BadConfig">
+    <value>línea de configuración no válida: {0}</value>
+  </data>
+  <data xml:space="preserve" name="CannotExecute">
+    <value>no se puede ejecutar {0}</value>
+  </data>
+  <data xml:space="preserve" name="ProgramFailed">
+    <value>Falló {0}: {1}</value>
+  </data>
+  <data xml:space="preserve" name="Usage">
+    <value>uso: lyra &lt;comando&gt; [args...]
+       lyra --check
+       lyra --prove &lt;comando&gt; [args...]
+       lyra --redact SESIÓN DIRECTORIO_NUEVO [DESPLAZAMIENTO:LONGITUD ...]
+       lyra --verify SESIÓN | --verify-export DIRECTORIO</value>
+  </data>
+  <data name="BundleReadmeResource" xml:space="preserve">
+    <value>bundle-readme-es</value>
+  </data>
+</root>
