@@ -8,61 +8,103 @@ internal sealed class Proof : IDisposable
     private readonly string sessionId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     private readonly byte[] buffer = new byte[Merkle.BlockSize];
     private int used;
-    private int blocks;
+    private int checkpoints;
+    private readonly object gate = new();
+    private readonly IncrementalHash roots = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+    private readonly PeriodicTimer timer;
+    private readonly Task worker;
+    private long signedLength;
     private long length;
     private string previous = new('0', 128);
-    private Exception? failure;
+    private volatile Exception? failure;
 
     public Proof(string directory)
     {
+        string? setting = Environment.GetEnvironmentVariable("LYRA_CHECKPOINT_SECONDS");
+        int seconds = 15;
+        if (setting != null && (!int.TryParse(setting, out seconds) || seconds is < 1 or > 60))
+            throw new ArgumentException(Messages.CheckpointInterval);
         DirectoryPath = Path.Combine(directory, Evidence.Proof);
         Directory.CreateDirectory(DirectoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         output = Session.NewFile(directory, Evidence.Output);
         salts = Session.NewFile(directory, Evidence.Salts);
+        timer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
+        worker = RunTimer();
+    }
+
+    private async Task RunTimer()
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync()) Checkpoint();
+        }
+        catch (Exception e)
+        {
+            failure = e;
+            Console.Error.WriteLine(Messages.CheckpointFailed(e.Message));
+        }
     }
 
     public static string Block(int number) => $"block-{number:D8}";
-    public static string Statement(string id, int number, long total, string previous, byte[] root) =>
-        FormattableString.Invariant($"lyra-output-v1\n{id}\n{number}\n{total}\n{previous}\n{Convert.ToHexString(root)}\n");
+    public static string Statement(string id, int number, long total, string previous, byte[] root, bool interval) =>
+        FormattableString.Invariant($"{(interval ? Evidence.IntervalStatement : Evidence.BlockStatement)}\n{id}\n{number}\n{total}\n{previous}\n{Convert.ToHexString(root)}\n");
 
     public void Append(ReadOnlySpan<byte> bytes)
     {
-        output.Write(bytes);
-        if (failure != null) return;
-        while (!bytes.IsEmpty)
+        lock (gate)
         {
-            int take = Math.Min(buffer.Length - used, bytes.Length);
-            bytes[..take].CopyTo(buffer.AsSpan(used));
-            used += take;
-            bytes = bytes[take..];
-            if (used != buffer.Length) continue;
-            try { Checkpoint(); }
-            catch (Exception e) { failure = e; Console.Error.WriteLine(Messages.CheckpointFailed(e.Message)); return; }
+            output.Write(bytes);
+            if (failure != null) return;
+            length += bytes.Length;
+            while (!bytes.IsEmpty)
+            {
+                int take = Math.Min(buffer.Length - used, bytes.Length);
+                bytes[..take].CopyTo(buffer.AsSpan(used));
+                used += take;
+                bytes = bytes[take..];
+                if (used == buffer.Length) AddBlock();
+            }
         }
+    }
+
+    private void AddBlock()
+    {
+        var random = RandomNumberGenerator.GetBytes(used * Merkle.SaltSize);
+        salts.Write(random);
+        var leaves = new byte[used][];
+        for (int i = 0; i < used; i++)
+            leaves[i] = Merkle.Leaf(buffer[i], random.AsSpan(i * Merkle.SaltSize, Merkle.SaltSize));
+        roots.AppendData(Merkle.Root(leaves, 0, used));
+        used = 0;
     }
 
     private void Checkpoint()
     {
-        var random = RandomNumberGenerator.GetBytes(used * Merkle.SaltSize);
-        salts.Write(random);
-        salts.Flush(true);
-        output.Flush(true);
-        var leaves = new byte[used][];
-        for (int i = 0; i < used; i++)
-            leaves[i] = Merkle.Leaf(buffer[i], random.AsSpan(i * Merkle.SaltSize, Merkle.SaltSize));
-        length += used;
-        string name = Block(++blocks);
-        Session.Write(DirectoryPath, name, Statement(sessionId, blocks, length, previous, Merkle.Root(leaves, 0, used)));
+        long end;
+        byte[] digest;
+        lock (gate)
+        {
+            if (length == signedLength) return;
+            if (used > 0) AddBlock();
+            salts.Flush(true);
+            output.Flush(true);
+            digest = roots.GetHashAndReset();
+            end = length;
+        }
+        // The timer has one consumer. Capture continues while the authority signs.
+        string name = Block(++checkpoints);
+        Session.Write(DirectoryPath, name, Statement(sessionId, checkpoints, end, previous, digest, interval: true));
         string path = Path.Combine(DirectoryPath, name);
         Timestamp.Sign(path);
         previous = Merkle.HashFile(path + Evidence.ReceiptExtension);
-        used = 0;
+        signedLength = end;
     }
 
     public void Finish(string directory, string? archiveFile)
     {
+        StopTimer();
         if (failure != null) throw new IOException(Messages.ProofIncomplete, failure);
-        if (used > 0) Checkpoint();
+        Checkpoint();
         output.Dispose();
         salts.Dispose();
         Session.Seal(directory, proof: true);
@@ -75,10 +117,22 @@ internal sealed class Proof : IDisposable
         string timing = Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Timing));
         string ciphertext = archiveFile == null ? "-" : Merkle.HashFile(archiveFile);
         Session.Write(DirectoryPath, Evidence.Index, FormattableString.Invariant(
-            $"{Evidence.IndexVersion}\n{sessionId}\n{blocks}\n{length}\n{previous}\n{Convert.ToHexString(Merkle.PrivateDigest(directory))}\n{timing}\n{ciphertext}\n{readme}\n{verifier}\n"));
+            $"{Evidence.IntervalIndexVersion}\n{sessionId}\n{checkpoints}\n{length}\n{previous}\n{Convert.ToHexString(Merkle.PrivateDigest(directory))}\n{timing}\n{ciphertext}\n{readme}\n{verifier}\n"));
         Session.Write(DirectoryPath, Evidence.FinalManifest, $"{Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Index))}  {Evidence.Index}\n");
         Timestamp.Sign(Path.Combine(DirectoryPath, Evidence.FinalManifest));
     }
 
-    public void Dispose() { output.Dispose(); salts.Dispose(); }
+    private void StopTimer()
+    {
+        timer.Dispose();
+        worker.GetAwaiter().GetResult();
+    }
+
+    public void Dispose()
+    {
+        StopTimer();
+        roots.Dispose();
+        output.Dispose();
+        salts.Dispose();
+    }
 }

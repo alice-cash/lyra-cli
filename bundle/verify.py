@@ -121,6 +121,19 @@ def cast(directory, create):
             require(not file.read(1), text("ExtraPlayback"))
 
 
+def read_block(data, witness, count):
+    payload, openings = data.read(count), witness.read(count * 33)
+    require(len(payload) == count and len(openings) == count * 33, text("Incomplete"))
+    leaves = []
+    for i, value in enumerate(payload):
+        tag = openings[i * 33]
+        salt = openings[i * 33 + 1:(i + 1) * 33]
+        if tag != 1 and not (tag == 0 and value == 42):
+            raise ValueError(text("Marker"))
+        leaves.append(hashlib.sha256(bytes([0, value]) + salt).digest() if tag else salt)
+    return root(leaves)
+
+
 def verify(directory, ca, archive):
     proof = directory / "proof"
     index = proof / "index"
@@ -129,7 +142,8 @@ def verify(directory, ca, archive):
     require(manifest.read_bytes() == f"{digest(index)}  index\n".encode(), text("IndexHash"))
     fields = index.read_text("ascii").splitlines()
     legacy = fields[0] == "lyra-final-v1"
-    require((legacy and len(fields) == 6) or (fields[0] == "lyra-final-v2" and len(fields) == 10),
+    interval = fields[0] == "lyra-final-v3"
+    require((legacy and len(fields) == 6) or (fields[0] in ("lyra-final-v2", "lyra-final-v3") and len(fields) == 10),
             text("UnknownIndex"))
     if not legacy:
         require(digest(directory / "README.md") == fields[8], text("ReadmeHash"))
@@ -138,26 +152,29 @@ def verify(directory, ca, archive):
     if archive:
         require(not legacy and digest(archive) == fields[7], text("ArchiveHash"))
     blocks, total = map(int, fields[2:4])
-    require(total >= 0 and blocks == (total + 4095) // 4096, text("BlockCount"))
+    valid_count = 0 <= blocks <= total if interval else blocks == (total + 4095) // 4096
+    require(total >= 0 and valid_count, text("BlockCount"))
     previous = "0" * 128
     with (directory / "output.bin").open("rb") as data, (directory / "witness.bin").open("rb") as witness:
         for number in range(1, blocks + 1):
-            count = min(4096, total - data.tell())
-            payload, openings = data.read(count), witness.read(count * 33)
-            require(len(payload) == count and len(openings) == count * 33, text("Incomplete"))
-            leaves = []
-            for i, value in enumerate(payload):
-                tag = openings[i * 33]
-                salt = openings[i * 33 + 1:(i + 1) * 33]
-                if tag != 1 and not (tag == 0 and value == 42):
-                    raise ValueError(text("Marker"))
-                leaves.append(hashlib.sha256(bytes([0, value]) + salt).digest() if tag else salt)
             block = proof / f"block-{number:08d}"
-            expected = f"lyra-output-v1\n{fields[1]}\n{number}\n{data.tell()}\n{previous}\n{root(leaves).hex().upper()}\n"
+            end = min(total, data.tell() + 4096)
+            if interval:
+                statement = block.read_text("ascii").splitlines()
+                require(len(statement) == 6, text("Ending"))
+                end = int(statement[3])
+                require(data.tell() < end <= total, text("Ending"))
+            roots = hashlib.sha256()
+            while data.tell() < end:
+                block_root = read_block(data, witness, min(4096, end - data.tell()))
+                roots.update(block_root)
+            commitment = roots.digest() if interval else block_root
+            version = "lyra-interval-v1" if interval else "lyra-output-v1"
+            expected = f"{version}\n{fields[1]}\n{number}\n{end}\n{previous}\n{commitment.hex().upper()}\n"
             require(block.read_bytes() == expected.encode(), text("RootMismatch"))
             timestamp(block, ca)
             previous = digest(Path(str(block) + ".tsr"))
-        require(not data.read(1) and not witness.read(1) and previous == fields[4], text("Ending"))
+        require(data.tell() == total and not data.read(1) and not witness.read(1) and previous == fields[4], text("Ending"))
     cast(directory, False)
 
 

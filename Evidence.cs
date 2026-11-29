@@ -17,5 +17,8 @@ internal static class Evidence
     public const string Verifier = "verify.py";
     public const string ReceiptExtension = ".tsr";
     public const string LegacyIndexVersion = "lyra-final-v1";
+    public const string IntervalIndexVersion = "lyra-final-v3";
+    public const string IntervalStatement = "lyra-interval-v1";
+    public const string BlockStatement = "lyra-output-v1";
     public const string IndexVersion = "lyra-final-v2";
 }

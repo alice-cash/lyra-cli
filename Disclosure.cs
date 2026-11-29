@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Globalization;
 using System.Text;
 
@@ -22,7 +23,8 @@ internal static class Disclosure
         Timestamp.Verify(Path.Combine(proof, Evidence.FinalManifest));
         CheckText(proof, Evidence.FinalManifest, $"{Merkle.HashFile(Path.Combine(proof, Evidence.Index))}  {Evidence.Index}\n");
         string[] index = File.ReadAllLines(Path.Combine(proof, Evidence.Index));
-        bool timed = index.Length == 10 && index[0] == Evidence.IndexVersion;
+        bool interval = index.Length == 10 && index[0] == Evidence.IntervalIndexVersion;
+        bool timed = interval || (index.Length == 10 && index[0] == Evidence.IndexVersion);
         Require((timed || (index.Length == 6 && index[0] == Evidence.LegacyIndexVersion)) && Convert.FromHexString(index[1]).Length == 32,
             Messages.BadIndex);
         if (timed) Require(Merkle.HashFile(Path.Combine(proof, Evidence.Timing)) == index[6], Messages.BadTiming);
@@ -36,30 +38,35 @@ internal static class Disclosure
         using var output = File.OpenRead(Path.Combine(directory, Evidence.Output));
         Require(output.Length == length, Messages.WrongLength);
         int blocks = int.Parse(index[2], CultureInfo.InvariantCulture);
-        Require(blocks == length / Merkle.BlockSize + (length % Merkle.BlockSize == 0 ? 0 : 1), Messages.WrongCount);
+        Require(interval ? blocks >= 0 && blocks <= length : blocks == length / Merkle.BlockSize + (length % Merkle.BlockSize == 0 ? 0 : 1), Messages.WrongCount);
         using var witness = File.OpenRead(Path.Combine(directory, disclosure ? Evidence.Witness : Evidence.Salts));
         string previous = new('0', 128);
         byte[] salt = new byte[Merkle.SaltSize];
         for (int n = 1; n <= blocks; n++)
         {
-            int count = (int)Math.Min(Merkle.BlockSize, length - output.Position);
-            var leaves = new byte[count][];
-            for (int i = 0; i < count; i++)
-            {
-                int value = output.ReadByte();
-                int tag = disclosure ? witness.ReadByte() : 1;
-                witness.ReadExactly(salt);
-                if (value < 0 || !(tag == 1 || (tag == 0 && value == '*')))
-                    throw new InvalidDataException(Messages.BadDisclosure);
-                leaves[i] = tag == 1 ? Merkle.Leaf((byte)value, salt) : salt.ToArray();
-            }
             string name = Proof.Block(n);
-            CheckText(proof, name, Proof.Statement(index[1], n, output.Position, previous, Merkle.Root(leaves, 0, count)));
             string path = Path.Combine(proof, name);
+            long end = output.Position + Math.Min(Merkle.BlockSize, length - output.Position);
+            if (interval)
+            {
+                string[] fields = File.ReadAllLines(path);
+                Require(fields.Length == 6 && long.TryParse(fields[3], CultureInfo.InvariantCulture, out end)
+                    && end > output.Position && end <= length, Messages.BadEnding);
+            }
+            using var roots = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] digest = [];
+            while (output.Position < end)
+            {
+                int count = (int)Math.Min(Merkle.BlockSize, end - output.Position);
+                digest = ReadBlock(output, witness, disclosure, salt, count);
+                if (interval) roots.AppendData(digest);
+            }
+            if (interval) digest = roots.GetHashAndReset();
+            CheckText(proof, name, Proof.Statement(index[1], n, end, previous, digest, interval));
             Timestamp.Verify(path);
             previous = Merkle.HashFile(path + Evidence.ReceiptExtension);
         }
-        Require(previous == index[4] && witness.ReadByte() == -1, Messages.BadEnding);
+        Require(output.Position == length && previous == index[4] && witness.ReadByte() == -1, Messages.BadEnding);
         if (disclosure)
         {
             if (timed || File.Exists(Path.Combine(directory, Evidence.Cast))) Playback.Cast(directory, false);
@@ -72,6 +79,21 @@ internal static class Disclosure
         foreach (string name in Session.ArchiveFiles)
             manifest.Append($"{Merkle.HashFile(Path.Combine(directory, name))}  {name}\n");
         CheckText(directory, Evidence.PrivateManifest, manifest.ToString());
+    }
+
+    private static byte[] ReadBlock(Stream output, Stream witness, bool disclosure, byte[] salt, int count)
+    {
+        var leaves = new byte[count][];
+        for (int i = 0; i < count; i++)
+        {
+            int value = output.ReadByte();
+            int tag = disclosure ? witness.ReadByte() : 1;
+            witness.ReadExactly(salt);
+            if (value < 0 || !(tag == 1 || (tag == 0 && value == '*')))
+                throw new InvalidDataException(Messages.BadDisclosure);
+            leaves[i] = tag == 1 ? Merkle.Leaf((byte)value, salt) : salt.ToArray();
+        }
+        return Merkle.Root(leaves, 0, count);
     }
 
     public static void Export(string directory, string destination, string[] specs)
@@ -118,13 +140,15 @@ internal static class Disclosure
             Copy(Evidence.Index);
             Copy(Evidence.FinalManifest);
             Copy(Evidence.FinalManifest + Evidence.ReceiptExtension);
-            for (long at = 0; at < original.Length; at += Merkle.BlockSize)
+            string[] index = File.ReadAllLines(Path.Combine(target, Evidence.Index));
+            int checkpoints = int.Parse(index[2], CultureInfo.InvariantCulture);
+            for (int n = 1; n <= checkpoints; n++)
             {
-                string name = Proof.Block(checked((int)(at / Merkle.BlockSize + 1)));
+                string name = Proof.Block(n);
                 Copy(name);
                 Copy(name + Evidence.ReceiptExtension);
             }
-            if (File.ReadLines(Path.Combine(target, Evidence.Index)).First() == Evidence.IndexVersion)
+            if (index[0] is Evidence.IndexVersion or Evidence.IntervalIndexVersion)
             {
                 Copy(Evidence.Timing);
                 foreach (string name in new[] { Evidence.Readme, Evidence.Verifier })

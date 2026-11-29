@@ -56,7 +56,7 @@ def exercise(directory, sig, live):
     gate = directory / "gate"
     suffix = "block-00000001.pending" if live else "final.sha512.pending"
     env = {k: v for k, v in os.environ.items() if not k.startswith("LYRA_")}
-    env.update(LYRA_LANGUAGE="en", HOME=str(directory), PATH=f"{directory}:{env['PATH']}", GATE=str(gate), GATE_SUFFIX=suffix,
+    env.update(LYRA_CHECKPOINT_SECONDS="1", LYRA_LANGUAGE="en", HOME=str(directory), PATH=f"{directory}:{env['PATH']}", GATE=str(gate), GATE_SUFFIX=suffix,
                LYRA_TSA_CA=str(directory / "ca.pem"), TEST_TSA=str(directory / "tsa.cnf"),
                LYRA_TSA_URL="https://test.invalid")
     size = 4097 if live else 17

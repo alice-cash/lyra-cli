@@ -136,4 +136,5 @@
   <data name="BundleReadmeResource" xml:space="preserve">
     <value>bundle-readme</value>
   </data>
+  <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS must be a whole number from 1 to 60.</value></data>
 </root>
