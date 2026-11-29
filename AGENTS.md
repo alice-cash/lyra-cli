@@ -5,10 +5,11 @@
 - When changing an evidence format, update the C# and standalone Python verifiers together and check both against existing formats. Preserve signed bytes when moving or exporting older evidence.
 - Use the localization catalogs for user-facing CLI text. Keep serialized evidence and hash inputs locale-independent.
 
-Build and run the integration tests from the repository root:
+Build and run the unit and integration tests from the repository root:
 
 ```sh
 dotnet build -c Release
+dotnet run --project tests/unit/Lyra.UnitTests.csproj -c Release
 PYTHONDONTWRITEBYTECODE=1 python3 tests/checkpoints.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/localization.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/signals.py

@@ -1,4 +1,16 @@
 """Verify a Lyra disclosure with Python 3 and OpenSSL, or derive its playback."""
+# Review map
+# 1. OpenSSL authenticates RFC 3161 receipts against the reviewer's CA bundle.
+# 2. The final receipt binds the index, which commits to the session ID, output
+#    length, checkpoint count, chain tip, and supporting file hashes.
+# 3. The witness allows each disclosed byte to be checked against those original
+#    checkpoint commitments. Hidden bytes contribute their original hashes.
+# 4. Playback is rebuilt from the disclosed bytes and signed timing metadata.
+#    An optional later receipt authenticates the export manifest and redaction record.
+#
+# A receipt establishes that its committed data existed by the TSA's recorded
+# time. Terminal output can be fabricated, and the proof carries no independent
+# assertion about who operated the terminal or whether the displayed actions occurred.
 import argparse
 import codecs
 import hashlib
@@ -66,6 +78,8 @@ def digest(path):
     return h.hexdigest()
 
 
+# Verify the signature, certificate chain and message imprint before reading the
+# displayed time. The second OpenSSL command only renders the authenticated receipt.
 def timestamp(path, ca, times):
     result = subprocess.run(["openssl", "ts", "-verify", "-data", str(path), "-in",
                              str(path) + ".tsr", "-CAfile", str(ca)],
@@ -81,6 +95,9 @@ def timestamp(path, ca, times):
     times.append((path.name, value))
 
 
+# The older formats provide one opening per byte. Split at the largest power
+# of two below the leaf count, including for a short final block. This preserves
+# the original tree shape without padding or duplicating leaves.
 def root(leaves):
     if len(leaves) == 1:
         return leaves[0]
@@ -88,6 +105,10 @@ def root(leaves):
     return hashlib.sha256(b"\x01" + root(leaves[:middle]) + root(leaves[middle:])).digest()
 
 
+# The transcript is binary evidence. Decode it only for playback, using an
+# incremental decoder so a UTF-8 character can span consecutive output events.
+# Timing events state how many bytes to consume. Resize events consume none.
+# Version 1 predates the timing file and uses fixed dimensions and zero timing.
 def playback(directory):
     proof = directory if (directory / "index").is_file() else directory / "proof"
     version = (proof / "index").read_text("ascii").splitlines()[0]
@@ -127,6 +148,8 @@ def playback(directory):
             yield [elapsed / 1000, "o", tail]
 
 
+# Compare the exact serialized playback records, including the header and the
+# end of the file. Lyra also calls this routine to generate a new export.
 def cast(directory, create):
     path = directory / "session.cast"
     with path.open("xb" if create else "rb") as file:
@@ -140,6 +163,8 @@ def cast(directory, create):
             require(not file.read(1), text("ExtraPlayback"))
 
 
+# The prefix bytes distinguish internal nodes from leaves. Child order matters.
+# A leaf commits to exactly one byte and a 32-byte secret salt.
 def pair(left, right):
     return hashlib.sha256(b"\x01" + left + right).digest()
 
@@ -152,6 +177,17 @@ def split_count(count):
     return 1 << ((count - 1).bit_length() - 1)
 
 
+# Compact witness records are written in preorder. Each checkpoint is divided
+# into consecutive blocks of at most 4096 bytes, and the byte count fixes each
+# block's tree shape. A tag selects how to reconstruct the current subtree:
+#   0 + 32-byte hash: all bytes in this subtree are hidden. Every output byte
+#       must be the literal asterisk placeholder. Use the recorded subtree hash.
+#   1 + 32-byte seed: all bytes are visible. Derive left and right child seeds
+#       with HMAC-SHA-256 using the parent seed as key and a one-byte side label.
+#       At a leaf, the derived seed is the salt for the visible byte.
+#   2: mixed subtree. Read its two child records in left-to-right order.
+# A visible subtree seed can derive its own descendants. Hiding a subtree keeps
+# its seed and original bytes out of the witness.
 def seed_tree(data, witness, start, seed=None, openings=None):
     """Return a Merkle root, plus children when a diagnostic needs their paths."""
     if seed is None:
@@ -177,12 +213,16 @@ def seed_tree(data, witness, start, seed=None, openings=None):
     return pair(left[0], right[0]), len(data), left, right
 
 
+# Both seeds and opaque subtree hashes occupy exactly 32 bytes. A short read
+# indicates an incomplete record.
 def read_seed(witness):
     value = witness.read(32)
     require(len(value) == 32, text("Incomplete"))
     return value
 
 
+# A private recording has one seed per block in salts.bin. Its original bytes
+# are available, so there is no need for the tagged disclosure records.
 def read_compact_block(data, witness, count, private):
     start = data.tell()
     payload = data.read(count)
@@ -190,6 +230,11 @@ def read_compact_block(data, witness, count, private):
     return seed_tree(payload, witness, start, read_seed(witness) if private else None)[0]
 
 
+# This diagnostic runs after a checkpoint mismatch. It tries one bit change
+# at a time in visible bytes and uses cached sibling hashes to recompute just
+# the affected path. A candidate is reported only if it reproduces the signed
+# commitment. The mismatch still fails verification, and nothing is rewritten.
+# A variable-length witness needs its saved stream position at checkpoint entry.
 def locate_bit_flip(output, witness, start, end, expected, interval, witness_start=None):
     # Bound the work on unusually large checkpoints.
     if not 0 < end - start <= 65536:
@@ -255,6 +300,9 @@ def locate_bit_flip(output, witness, start, end, expected, interval, witness_sta
     return None
 
 
+# Legacy exports use a fixed 33-byte record per output byte. Tag 1 carries
+# the visible byte's salt, and tag 0 carries the hidden byte's leaf hash.
+# Legacy private recordings store the same salts without the tags.
 def read_block(data, witness, count, private=False):
     stride = 32 if private else 33
     payload, openings = data.read(count), witness.read(count * stride)
@@ -279,6 +327,8 @@ def verify(directory, ca, archive, times, failures):
     block_directory = proof / "blocks" if flat else proof
     index = proof / "index"
     manifest = proof / "final.sha512"
+    # Authenticate the manifest first, then require its exact checksum entry
+    # for the index. This binds the format and expected chain before reading it.
     timestamp(manifest, ca, times)
     require(manifest.read_bytes() == f"{digest(index)}  index\n".encode(), text("IndexHash"))
     fields = index.read_text("ascii").splitlines()
@@ -287,6 +337,9 @@ def verify(directory, ca, archive, times, failures):
     interval = compact or fields[0] == "lyra-final-v3"
     require((legacy and len(fields) == 6) or (fields[0] in ("lyra-final-v2", "lyra-final-v3", "lyra-final-v4") and len(fields) == 10),
             text("UnknownIndex"))
+    # The index also commits to timing and the original documentation and
+    # verifier. Newer exports keep the original copies under signed-tools/.
+    # Those files are hashed as data even when a different verifier is running.
     if not legacy:
         tools = directory / "signed-tools" if flat and not private else directory
         require(digest(tools / "README.md") == fields[8], text("ReadmeHash"))
@@ -297,6 +350,8 @@ def verify(directory, ca, archive, times, failures):
     blocks, total = map(int, fields[2:4])
     valid_count = 0 <= blocks <= total if interval else blocks == (total + 4095) // 4096
     require(total >= 0 and valid_count, text("BlockCount"))
+    # The first statement has an all-zero predecessor. Each later statement
+    # includes the SHA-512 hash of the previous complete receipt.
     previous = "0" * 128
     witness_name = "salts.bin" if private else "witness.bin"
     with (data_directory / "output.bin").open("rb") as data, (data_directory / witness_name).open("rb") as witness:
@@ -310,6 +365,9 @@ def verify(directory, ca, archive, times, failures):
                 require(len(statement) == 6, text("Ending"))
                 end = int(statement[3])
                 require(data.tell() < end <= total, text("Ending"))
+            # Legacy checkpoints sign one Merkle root. Interval checkpoints
+            # sign SHA-256 over the ordered concatenation of raw block roots.
+            # The signed end offset determines the final block's length.
             roots = hashlib.sha256()
             while data.tell() < end:
                 read = read_compact_block if compact else read_block
@@ -332,7 +390,12 @@ def verify(directory, ca, archive, times, failures):
                         message = text("ChangedByte").format(block.name, location[0])
                 failures.append(message)
             previous = digest(Path(str(block) + ".tsr"))
+        # The index fixes the total length and chain tip. Exhaust both streams
+        # to reject trailing output or excess witness records.
         require(data.tell() == total and not data.read(1) and not witness.read(1) and previous == fields[4], text("Ending"))
+    # The private manifest hashes the original artifacts. The public index
+    # commits to that manifest through a secret salt, allowing public exports
+    # to avoid disclosing a raw checksum of the unredacted transcript.
     if private:
         manifest = data_directory / "end-of-session.sha512"
         salt = (data_directory / "archive.salt").read_bytes()
@@ -347,6 +410,10 @@ def verify(directory, ca, archive, times, failures):
             cast(directory, False)
         except (OSError, ValueError) as error:
             failures.append(str(error))
+        # This later receipt binds the complete export. Compare the whole
+        # manifest, including the file list. Show the stated reason and date
+        # only when their own file hash matches the authenticated manifest.
+        # The date in the JSON is recorder-supplied. The receipt has the TSA time.
         redaction = directory / "redaction.sha512"
         receipt = directory / "redaction.sha512.tsr"
         if any(path.exists() for path in (redaction, receipt, directory / "redaction.json")):
@@ -369,6 +436,9 @@ def verify(directory, ca, archive, times, failures):
     return None
 
 
+# Trust comes from --ca, the operator's environment, or the system CA bundle.
+# A CA bundle carried in an export is evidence about its configuration. A
+# reviewer can choose their trust roots independently of the export.
 def default_ca():
     configured = os.environ.get("LYRA_TSA_CA")
     if configured:
