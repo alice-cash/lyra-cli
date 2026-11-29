@@ -35,26 +35,19 @@ internal static class Disclosure
         VerifyReceipt(Path.Combine(proof, Evidence.FinalManifest));
         CheckText(proof, Evidence.FinalManifest, $"{Merkle.HashFile(Path.Combine(proof, Evidence.Index))}  {Evidence.Index}\n");
         string[] index = File.ReadAllLines(Path.Combine(proof, Evidence.Index));
-        bool compact = index.Length == 10 && index[0] == Evidence.CompactIndexVersion;
-        bool interval = compact || (index.Length == 10 && index[0] == Evidence.IntervalIndexVersion);
-        bool timed = interval || (index.Length == 10 && index[0] == Evidence.IndexVersion);
-        Require((timed || (index.Length == 6 && index[0] == Evidence.LegacyIndexVersion)) && Convert.FromHexString(index[1]).Length == 32,
+        Require(index.Length == 10 && index[0] == Evidence.IndexVersion && Convert.FromHexString(index[1]).Length == 32,
             Messages.BadIndex);
-        if (timed) Require(Merkle.HashFile(Path.Combine(proof, Evidence.Timing)) == index[6], Messages.BadTiming);
-        if (timed)
-        {
-            string tools = flatExport ? Path.Combine(directory, Evidence.SignedTools) : disclosure ? directory : proof;
-            CheckTool(tools, Evidence.Readme, index[8]);
-            CheckTool(tools, Evidence.Verifier, index[9]);
-        }
+        Require(Merkle.HashFile(Path.Combine(proof, Evidence.Timing)) == index[6], Messages.BadTiming);
+        string tools = flatExport ? Path.Combine(directory, Evidence.SignedTools) : disclosure ? directory : proof;
+        CheckTool(tools, Evidence.Readme, index[8]);
+        CheckTool(tools, Evidence.Verifier, index[9]);
         long length = long.Parse(index[3], CultureInfo.InvariantCulture);
         using var output = File.OpenRead(Path.Combine(data, Evidence.Output));
         Require(output.Length == length, Messages.WrongLength);
         int blocks = int.Parse(index[2], CultureInfo.InvariantCulture);
-        Require(interval ? blocks >= 0 && blocks <= length : blocks == length / Merkle.BlockSize + (length % Merkle.BlockSize == 0 ? 0 : 1), Messages.WrongCount);
+        Require(blocks >= 0 && blocks <= length, Messages.WrongCount);
         using var witness = File.OpenRead(Path.Combine(data, disclosure ? Evidence.Witness : Evidence.Salts));
         string previous = new('0', 128);
-        byte[] salt = new byte[Merkle.SaltSize];
         for (int n = 1; n <= blocks; n++)
         {
             string name = Proof.Block(n);
@@ -62,24 +55,17 @@ internal static class Disclosure
             string path = Path.Combine(blockDirectory, name);
             long start = output.Position;
             long witnessStart = witness.Position;
-            long end = start + Math.Min(Merkle.BlockSize, length - start);
-            if (interval)
-            {
-                string[] fields = File.ReadAllLines(path);
-                Require(fields.Length == 6 && long.TryParse(fields[3], CultureInfo.InvariantCulture, out end)
-                    && end > output.Position && end <= length, Messages.BadEnding);
-            }
+            string[] fields = File.ReadAllLines(path);
+            Require(fields.Length == 6, Messages.BadEnding);
+            Require(long.TryParse(fields[3], CultureInfo.InvariantCulture, out long end)
+                && end > start && end <= length, Messages.BadEnding);
             using var roots = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            byte[] digest = [];
             while (output.Position < end)
             {
                 int count = (int)Math.Min(Merkle.BlockSize, end - output.Position);
-                digest = compact ? SeedWitness.Read(output, witness, count, disclosure)
-                    : ReadBlock(output, witness, disclosure, salt, count);
-                if (interval) roots.AppendData(digest);
+                roots.AppendData(SeedWitness.Read(output, witness, count, disclosure));
             }
-            if (interval) digest = roots.GetHashAndReset();
-            string expected = Proof.Statement(index[1], n, end, previous, digest, interval);
+            string expected = Proof.Statement(index[1], n, end, previous, roots.GetHashAndReset());
             VerifyReceipt(path);
             byte[] statement = File.ReadAllBytes(path);
             if (!statement.AsSpan().SequenceEqual(Encoding.UTF8.GetBytes(expected)))
@@ -90,7 +76,7 @@ internal static class Disclosure
                 if (disclosure && end - start <= 65536 && lines.Length == 7 &&
                     actual == expected[..^65] + lines[5] + "\n" &&
                     Terminal.FindProgram("python3") != null &&
-                    Playback.LocateBitFlip(data, start, end, lines[5], interval, compact ? witnessStart : null) is { } flip)
+                    Playback.LocateBitFlip(data, start, end, lines[5], witnessStart) is { } flip)
                     message = Messages.ChangedByte(name, flip.Offset);
                 failures.Add(message);
             }
@@ -116,7 +102,7 @@ internal static class Disclosure
             }
             try
             {
-                if (timed || File.Exists(Path.Combine(directory, Evidence.Cast))) Playback.Cast(directory, false);
+                Playback.Cast(directory, false);
             }
             catch (InvalidDataException error) { failures.Add(error.Message); }
             if (failures.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, failures));
@@ -136,21 +122,6 @@ internal static class Disclosure
     {
         string path = Path.Combine(directory, name);
         Require(File.Exists(path) && Merkle.HashFile(path) == digest, Messages.ChangedTool(path));
-    }
-
-    private static byte[] ReadBlock(Stream output, Stream witness, bool disclosure, byte[] salt, int count)
-    {
-        var leaves = new byte[count][];
-        for (int i = 0; i < count; i++)
-        {
-            int value = output.ReadByte();
-            int tag = disclosure ? witness.ReadByte() : 1;
-            witness.ReadExactly(salt);
-            if (value < 0 || !(tag == 1 || (tag == 0 && value == '*')))
-                throw new InvalidDataException(Messages.BadDisclosureAt(output.Position - 1));
-            leaves[i] = tag == 1 ? Merkle.Leaf((byte)value, salt) : salt.ToArray();
-        }
-        return Merkle.Root(leaves, 0, count);
     }
 
     private static string RedactionManifest(string directory)
@@ -237,33 +208,16 @@ internal static class Disclosure
         try
         {
             Directory.CreateDirectory(targetBlocks);
+            string[] index = File.ReadAllLines(Path.Combine(proof, Evidence.Index));
             using (var visible = Session.NewFile(target, Evidence.Output))
             using (var witness = Session.NewFile(target, Evidence.Witness))
             {
-                string[] sourceIndex = File.ReadAllLines(Path.Combine(proof, Evidence.Index));
-                if (sourceIndex[0] == Evidence.CompactIndexVersion)
-                    WriteCompactExport(original, salts, visible, witness, proof, sourceIndex, ranges);
-                else
-                {
-                    byte[] salt = new byte[Merkle.SaltSize];
-                    int range = 0;
-                    for (long at = 0; at < original.Length; at++)
-                    {
-                        while (range < ranges.Count && at >= ranges[range].End) range++;
-                        bool hide = range < ranges.Count && at >= ranges[range].Start;
-                        byte value = checked((byte)original.ReadByte());
-                        salts.ReadExactly(salt);
-                        visible.WriteByte(hide ? (byte)'*' : value);
-                        witness.WriteByte(hide ? (byte)0 : (byte)1);
-                        witness.Write(hide ? Merkle.Leaf(value, salt) : salt);
-                    }
-                }
+                WriteCompactExport(original, salts, visible, witness, proof, index, ranges);
             }
             void Copy(string name) => File.Copy(Path.Combine(proof, name), Path.Combine(target, name));
             Copy(Evidence.Index);
             Copy(Evidence.FinalManifest);
             Copy(Evidence.FinalManifest + Evidence.ReceiptExtension);
-            string[] index = File.ReadAllLines(Path.Combine(target, Evidence.Index));
             int checkpoints = int.Parse(index[2], CultureInfo.InvariantCulture);
             for (int n = 1; n <= checkpoints; n++)
             {
@@ -273,14 +227,11 @@ internal static class Disclosure
                 string receipt = name + Evidence.ReceiptExtension;
                 File.Copy(Path.Combine(blocks, receipt), Path.Combine(targetBlocks, receipt));
             }
-            if (index[0] is Evidence.IndexVersion or Evidence.IntervalIndexVersion or Evidence.CompactIndexVersion)
-            {
-                Copy(Evidence.Timing);
-                string signedTools = Path.Combine(target, Evidence.SignedTools);
-                Directory.CreateDirectory(signedTools);
-                foreach (string name in new[] { Evidence.Readme, Evidence.Verifier })
-                    File.Copy(Path.Combine(proof, name), Path.Combine(signedTools, name));
-            }
+            Copy(Evidence.Timing);
+            string signedTools = Path.Combine(target, Evidence.SignedTools);
+            Directory.CreateDirectory(signedTools);
+            foreach (string name in new[] { Evidence.Readme, Evidence.Verifier })
+                File.Copy(Path.Combine(proof, name), Path.Combine(signedTools, name));
             Playback.WriteTools(target);
             Playback.Cast(target, create: true);
             Timestamp.CopyTrust(target);

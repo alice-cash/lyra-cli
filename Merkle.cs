@@ -15,13 +15,6 @@ internal static class Merkle
     }
 
     // Split at the largest power of two strictly below count. No duplicated leaves.
-    public static byte[] Root(byte[][] leaves, int offset, int count)
-    {
-        if (count == 1) return leaves[offset];
-        int split = Split(count);
-        return Pair(Root(leaves, offset, split), Root(leaves, offset + split, count - split));
-    }
-
     public static int Split(int count)
     {
         int split = 1;

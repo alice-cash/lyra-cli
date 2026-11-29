@@ -8,7 +8,7 @@ Use an independently obtained, trusted TSA CA certificate or CA bundle. Use a re
 python3 -I /trusted/path/verify.py . --ca /trusted/tsa-ca.pem
 ```
 
-This checks each RFC 3161 response, recalculates the salted byte commitments, checks checkpoint order and completeness, and reproduces session.cast from the disclosed bytes. After verification you can play the cast with asciinema. Older v1 recordings export with synthetic zero-time playback and an 80×24 starting size because their proofs contain no public timing data.
+This checks each RFC 3161 response, recalculates the salted byte commitments, checks checkpoint order and completeness, and reproduces session.cast from the disclosed bytes. After verification you can play the cast with asciinema.
 
 ## Verify the export with standard tools
 

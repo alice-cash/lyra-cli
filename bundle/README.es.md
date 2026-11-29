@@ -8,7 +8,7 @@ Obtenga por separado un certificado o conjunto de certificados de confianza para
 python3 -I /ruta/de/confianza/verify.py . --ca /ruta/de/confianza/tsa-ca.pem
 ```
 
-El verificador comprueba cada respuesta RFC 3161, recalcula los compromisos de los bytes con sus sales secretas, comprueba el orden y la integridad de los puntos de control y reconstruye session.cast a partir de los bytes divulgados. Después puede reproducir la sesión con asciinema. Las grabaciones v1 usan tiempos de reproducción iguales a cero y un tamaño inicial de 80×24 porque sus pruebas no incluyen tiempos públicos.
+El verificador comprueba cada respuesta RFC 3161, recalcula los compromisos de los bytes con sus sales secretas, comprueba el orden y la integridad de los puntos de control y reconstruye session.cast a partir de los bytes divulgados. Después puede reproducir la sesión con asciinema.
 
 ## Verificar la exportación con herramientas estándar
 

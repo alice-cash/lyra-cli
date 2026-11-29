@@ -80,7 +80,7 @@ At exit, Lyra timestamps private/end-of-session.sha512, which lists the original
 
 The timestamps establish that the committed data existed by the authority’s recorded times. Operator identity, the remote machine’s identity and the truthfulness of displayed output require separate evidence. For new recordings the signed index authenticates the output timing and window sizes used to reconstruct the redacted playback. Per-block proofs and selective disclosure cover raw output.bin.
 
-Proof mode stores one 32-byte private seed per block and requests timestamps in the background. Older recordings and exports retain their original per-byte witness format. A slow authority can delay a receipt beyond the requested interval. Large outputs can therefore be slow and space-intensive. If a checkpoint fails, Lyra reports the error, continues recording locally, and exits unsuccessfully without a completed proof. Earlier signed checkpoints remain in public/blocks/.
+Proof mode stores one 32-byte private seed per block and requests timestamps in the background. Verification and redaction require the compact evidence format (`lyra-final-v4`). A slow authority can delay a receipt beyond the requested interval. Large outputs can therefore be slow and space-intensive. If a checkpoint fails, Lyra reports the error, continues recording locally, and exits unsuccessfully without a completed proof. Earlier signed checkpoints remain in public/blocks/.
 
 ## Stop a recording gracefully
 

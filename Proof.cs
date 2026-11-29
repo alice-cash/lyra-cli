@@ -45,8 +45,8 @@ internal sealed class Proof : IDisposable
     }
 
     public static string Block(int number) => $"block-{number:D8}";
-    public static string Statement(string id, int number, long total, string previous, byte[] root, bool interval) =>
-        FormattableString.Invariant($"{(interval ? Evidence.IntervalStatement : Evidence.BlockStatement)}\n{id}\n{number}\n{total}\n{previous}\n{Convert.ToHexString(root)}\n");
+    public static string Statement(string id, int number, long total, string previous, byte[] root) =>
+        FormattableString.Invariant($"{Evidence.IntervalStatement}\n{id}\n{number}\n{total}\n{previous}\n{Convert.ToHexString(root)}\n");
 
     public void Append(ReadOnlySpan<byte> bytes)
     {
@@ -90,7 +90,7 @@ internal sealed class Proof : IDisposable
         // The timer has one consumer. Capture continues while the authority signs.
         string name = Block(++checkpoints);
         string blocks = Evidence.BlockDirectory(DirectoryPath);
-        Session.Write(blocks, name, Statement(sessionId, checkpoints, end, previous, digest, interval: true));
+        Session.Write(blocks, name, Statement(sessionId, checkpoints, end, previous, digest));
         string path = Path.Combine(blocks, name);
         Timestamp.Sign(path);
         previous = Merkle.HashFile(path + Evidence.ReceiptExtension);
@@ -117,7 +117,7 @@ internal sealed class Proof : IDisposable
         string timing = Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Timing));
         string ciphertext = archiveFile == null ? "-" : Merkle.HashFile(archiveFile);
         Session.Write(DirectoryPath, Evidence.Index, FormattableString.Invariant(
-            $"{Evidence.CompactIndexVersion}\n{sessionId}\n{checkpoints}\n{length}\n{previous}\n{Convert.ToHexString(Merkle.PrivateDigest(directory))}\n{timing}\n{ciphertext}\n{readme}\n{verifier}\n"));
+            $"{Evidence.IndexVersion}\n{sessionId}\n{checkpoints}\n{length}\n{previous}\n{Convert.ToHexString(Merkle.PrivateDigest(directory))}\n{timing}\n{ciphertext}\n{readme}\n{verifier}\n"));
         Session.Write(DirectoryPath, Evidence.FinalManifest, $"{Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Index))}  {Evidence.Index}\n");
         Timestamp.Sign(Path.Combine(DirectoryPath, Evidence.FinalManifest));
     }

@@ -42,20 +42,19 @@ internal static class Playback
         Session.Write(directory, Evidence.Readme, Resource(Messages.BundleReadmeResource));
     }
 
-    public static (long Offset, int Bit)? LocateBitFlip(string directory, long start, long end, string root, bool interval, long? witnessStart)
+    public static (long Offset, int Bit)? LocateBitFlip(string directory, long start, long end, string root, long witnessStart)
     {
         var command = new ProcessStartInfo("python3") { RedirectStandardOutput = true };
         string source = "__name__ = 'lyra_diagnostic'\n" + Resource(Evidence.Verifier) + """
 
-            directory, start, end, root, interval, witness_start = sys.argv[1:]
+            directory, start, end, root, witness_start = sys.argv[1:]
             with (Path(directory) / "output.bin").open("rb") as data, (Path(directory) / "witness.bin").open("rb") as witness:
-                result = locate_bit_flip(data, witness, int(start), int(end), root, interval == "True",
-                                         int(witness_start) if witness_start else None)
+                result = locate_bit_flip(data, witness, int(start), int(end), root, int(witness_start))
                 if result:
                     print(*result)
             """;
         foreach (string arg in new[] { "-I", "-c", source, directory,
-            FormattableString.Invariant($"{start}"), FormattableString.Invariant($"{end}"), root, interval.ToString(), witnessStart?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "" })
+            FormattableString.Invariant($"{start}"), FormattableString.Invariant($"{end}"), root, witnessStart.ToString(System.Globalization.CultureInfo.InvariantCulture) })
             command.ArgumentList.Add(arg);
         using var child = Process.Start(command);
         if (child == null) return null;

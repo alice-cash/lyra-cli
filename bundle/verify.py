@@ -95,54 +95,36 @@ def timestamp(path, ca, times):
     times.append((path.name, value))
 
 
-# The older formats provide one opening per byte. Split at the largest power
-# of two below the leaf count, including for a short final block. This preserves
-# the original tree shape without padding or duplicating leaves.
-def root(leaves):
-    if len(leaves) == 1:
-        return leaves[0]
-    middle = 1 << ((len(leaves) - 1).bit_length() - 1)
-    return hashlib.sha256(b"\x01" + root(leaves[:middle]) + root(leaves[middle:])).digest()
-
-
 # The transcript is binary evidence. Decode it only for playback, using an
 # incremental decoder so a UTF-8 character can span consecutive output events.
 # Timing events state how many bytes to consume. Resize events consume none.
-# Version 1 predates the timing file and uses fixed dimensions and zero timing.
 def playback(directory):
     proof = directory if (directory / "index").is_file() else directory / "proof"
-    version = (proof / "index").read_text("ascii").splitlines()[0]
     with (directory / "output.bin").open("rb") as stream:
         decoder = codecs.getincrementaldecoder("utf-8")("replace")
-        if version == "lyra-final-v1":
-            yield dict(version=2, width=80, height=24)
-            for part in iter(lambda: stream.read(4096), b""):
-                yield [0, "o", decoder.decode(part)]
+        with (proof / "timing").open(encoding="ascii") as timing:
+            stamp, width, height = map(int, next(timing).split())
+            yield dict(version=2, width=width, height=height, timestamp=stamp)
             elapsed = 0
-        else:
-            with (proof / "timing").open(encoding="ascii") as timing:
-                stamp, width, height = map(int, next(timing).split())
-                yield dict(version=2, width=width, height=height, timestamp=stamp)
-                elapsed = 0
-                for line in timing:
-                    ms, kind, *args = line.split()
-                    moment = int(ms)
-                    require(moment >= elapsed, text("TimingOrder"))
-                    elapsed = moment
-                    if kind == "o" and len(args) == 1:
-                        count = int(args[0])
-                        require(0 < count <= 4096, text("OutputLength"))
-                        part = stream.read(count)
-                        require(len(part) == count, text("ShortOutput"))
-                        value = decoder.decode(part)
-                        if value:
-                            yield [elapsed / 1000, "o", value]
-                    elif kind == "r" and len(args) == 2:
-                        width, height = map(int, args)
-                        yield [elapsed / 1000, "r", f"{width}x{height}"]
-                    else:
-                        raise ValueError(text("TimingEvent"))
-                require(not stream.read(1), text("MissingOutput"))
+            for line in timing:
+                ms, kind, *args = line.split()
+                moment = int(ms)
+                require(moment >= elapsed, text("TimingOrder"))
+                elapsed = moment
+                if kind == "o" and len(args) == 1:
+                    count = int(args[0])
+                    require(0 < count <= 4096, text("OutputLength"))
+                    part = stream.read(count)
+                    require(len(part) == count, text("ShortOutput"))
+                    value = decoder.decode(part)
+                    if value:
+                        yield [elapsed / 1000, "o", value]
+                elif kind == "r" and len(args) == 2:
+                    width, height = map(int, args)
+                    yield [elapsed / 1000, "r", f"{width}x{height}"]
+                else:
+                    raise ValueError(text("TimingEvent"))
+            require(not stream.read(1), text("MissingOutput"))
         tail = decoder.decode(b"", final=True)
         if tail:
             yield [elapsed / 1000, "o", tail]
@@ -235,22 +217,15 @@ def read_compact_block(data, witness, count, private):
 # the affected path. A candidate is reported only if it reproduces the signed
 # commitment. The mismatch still fails verification, and nothing is rewritten.
 # A variable-length witness needs its saved stream position at checkpoint entry.
-def locate_bit_flip(output, witness, start, end, expected, interval, witness_start=None):
+def locate_bit_flip(output, witness, start, end, expected, witness_start):
     # Bound the work on unusually large checkpoints.
     if not 0 < end - start <= 65536:
         return None
     output.seek(start)
-    witness.seek(start * 33 if witness_start is None else witness_start)
+    witness.seek(witness_start)
     payload = output.read(end - start)
     if len(payload) != end - start:
         return None
-
-    def tree(leaves):
-        if len(leaves) == 1:
-            return leaves[0], 1, None, None
-        split = split_count(len(leaves))
-        left, right = tree(leaves[:split]), tree(leaves[split:])
-        return pair(left[0], right[0]), len(leaves), left, right
 
     def paths(node, offset, siblings=()):
         _, count, left, right = node
@@ -263,23 +238,8 @@ def locate_bit_flip(output, witness, start, end, expected, interval, witness_sta
 
     visible = {}
     trees = []
-    if witness_start is not None:
-        for i in range(0, len(payload), 4096):
-            trees.append(seed_tree(payload[i:i + 4096], witness, start + i, openings=visible))
-    else:
-        openings = witness.read(len(payload) * 33)
-        if len(openings) != len(payload) * 33:
-            return None
-        leaves = []
-        for index, value in enumerate(payload):
-            tag = openings[index * 33]
-            salt = openings[index * 33 + 1:(index + 1) * 33]
-            if tag not in (0, 1) or (tag == 0 and value != 42):
-                return None
-            if tag:
-                visible[start + index] = (value, salt)
-            leaves.append(leaf(value, salt) if tag else salt)
-        trees = [tree(leaves[i:i + 4096]) for i in range(0, len(leaves), 4096)]
+    for i in range(0, len(payload), 4096):
+        trees.append(seed_tree(payload[i:i + 4096], witness, start + i, openings=visible))
 
     roots = [node[0] for node in trees]
     for number, node in enumerate(trees):
@@ -291,30 +251,12 @@ def locate_bit_flip(output, witness, start, end, expected, interval, witness_sta
                 candidate = leaf(value ^ (1 << bit), salt)
                 for on_left, sibling in siblings:
                     candidate = pair(sibling, candidate) if on_left else pair(candidate, sibling)
-                if interval:
-                    digest = prefix.copy()
-                    digest.update(candidate + suffix)
-                    candidate = digest.digest()
+                digest = prefix.copy()
+                digest.update(candidate + suffix)
+                candidate = digest.digest()
                 if candidate.hex().upper() == expected:
                     return offset, bit
     return None
-
-
-# Legacy exports use a fixed 33-byte record per output byte. Tag 1 carries
-# the visible byte's salt, and tag 0 carries the hidden byte's leaf hash.
-# Legacy private recordings store the same salts without the tags.
-def read_block(data, witness, count, private=False):
-    stride = 32 if private else 33
-    payload, openings = data.read(count), witness.read(count * stride)
-    require(len(payload) == count and len(openings) == count * stride, text("Incomplete"))
-    leaves = []
-    for i, value in enumerate(payload):
-        tag = 1 if private else openings[i * stride]
-        salt = openings[(i + 1) * stride - 32:(i + 1) * stride]
-        if tag != 1 and not (tag == 0 and value == 42):
-            raise ValueError(f"{text('Marker')} (offset {data.tell() - count + i})")
-        leaves.append(hashlib.sha256(bytes([0, value]) + salt).digest() if tag else salt)
-    return root(leaves)
 
 
 def verify(directory, ca, archive, times, failures):
@@ -332,24 +274,18 @@ def verify(directory, ca, archive, times, failures):
     timestamp(manifest, ca, times)
     require(manifest.read_bytes() == f"{digest(index)}  index\n".encode(), text("IndexHash"))
     fields = index.read_text("ascii").splitlines()
-    legacy = fields[0] == "lyra-final-v1"
-    compact = fields[0] == "lyra-final-v4"
-    interval = compact or fields[0] == "lyra-final-v3"
-    require((legacy and len(fields) == 6) or (fields[0] in ("lyra-final-v2", "lyra-final-v3", "lyra-final-v4") and len(fields) == 10),
-            text("UnknownIndex"))
+    require(len(fields) == 10 and fields[0] == "lyra-final-v4", text("UnknownIndex"))
     # The index also commits to timing and the original documentation and
     # verifier. Newer exports keep the original copies under signed-tools/.
     # Those files are hashed as data even when a different verifier is running.
-    if not legacy:
-        tools = directory / "signed-tools" if flat and not private else directory
-        require(digest(tools / "README.md") == fields[8], text("ReadmeHash"))
-        require(digest(tools / "verify.py") == fields[9], text("VerifierHash"))
-        require(digest(proof / "timing") == fields[6], text("TimingHash"))
+    tools = directory / "signed-tools" if flat and not private else directory
+    require(digest(tools / "README.md") == fields[8], text("ReadmeHash"))
+    require(digest(tools / "verify.py") == fields[9], text("VerifierHash"))
+    require(digest(proof / "timing") == fields[6], text("TimingHash"))
     if archive:
-        require(not legacy and digest(archive) == fields[7], text("ArchiveHash"))
+        require(digest(archive) == fields[7], text("ArchiveHash"))
     blocks, total = map(int, fields[2:4])
-    valid_count = 0 <= blocks <= total if interval else blocks == (total + 4095) // 4096
-    require(total >= 0 and valid_count, text("BlockCount"))
+    require(0 <= blocks <= total, text("BlockCount"))
     # The first statement has an all-zero predecessor. Each later statement
     # includes the SHA-512 hash of the previous complete receipt.
     previous = "0" * 128
@@ -359,23 +295,18 @@ def verify(directory, ca, archive, times, failures):
             block = block_directory / f"block-{number:08d}"
             start = data.tell()
             witness_start = witness.tell()
-            end = min(total, start + 4096)
-            if interval:
-                statement = block.read_text("ascii").splitlines()
-                require(len(statement) == 6, text("Ending"))
-                end = int(statement[3])
-                require(data.tell() < end <= total, text("Ending"))
-            # Legacy checkpoints sign one Merkle root. Interval checkpoints
-            # sign SHA-256 over the ordered concatenation of raw block roots.
+            statement = block.read_text("ascii").splitlines()
+            require(len(statement) == 6, text("Ending"))
+            end = int(statement[3])
+            require(data.tell() < end <= total, text("Ending"))
+            # Sign SHA-256 over the ordered concatenation of raw block roots.
             # The signed end offset determines the final block's length.
             roots = hashlib.sha256()
             while data.tell() < end:
-                read = read_compact_block if compact else read_block
-                block_root = read(data, witness, min(4096, end - data.tell()), private)
+                block_root = read_compact_block(data, witness, min(4096, end - data.tell()), private)
                 roots.update(block_root)
-            commitment = roots.digest() if interval else block_root
-            version = "lyra-interval-v1" if interval else "lyra-output-v1"
-            expected = f"{version}\n{fields[1]}\n{number}\n{end}\n{previous}\n{commitment.hex().upper()}\n"
+            commitment = roots.digest()
+            expected = f"lyra-interval-v1\n{fields[1]}\n{number}\n{end}\n{previous}\n{commitment.hex().upper()}\n"
             timestamp(block, ca, times)
             actual = block.read_bytes()
             if actual != expected.encode():
@@ -383,7 +314,7 @@ def verify(directory, ca, archive, times, failures):
                 if not private and actual.splitlines()[:-1] == expected.encode().splitlines()[:-1]:
                     witness_end = witness.tell()
                     location = locate_bit_flip(data, witness, start, end, actual.splitlines()[-1].decode("ascii"),
-                                               interval, witness_start if compact else None)
+                                               witness_start)
                     data.seek(end)
                     witness.seek(witness_end)
                     if location:
