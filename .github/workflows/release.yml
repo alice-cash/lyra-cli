@@ -23,6 +23,7 @@ jobs:
           package="lyra-${GITHUB_REF_NAME}-linux-x64"
           dotnet publish lyra.csproj -c Release -r linux-x64 --self-contained true \
             -p:Version="${GITHUB_REF_NAME#v}" -o "$RUNNER_TEMP/$package"
+          test "$("$RUNNER_TEMP/$package/lyra" --version)" = "lyra ${GITHUB_REF_NAME#v}"
           "$RUNNER_TEMP/$package/lyra" --check
           cp LICENSE README.md "$RUNNER_TEMP/$package/"
           tar -C "$RUNNER_TEMP" -czf "$package.tar.gz" "$package"

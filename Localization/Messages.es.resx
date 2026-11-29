@@ -128,6 +128,7 @@
   </data>
   <data xml:space="preserve" name="Usage">
     <value>uso: lyra &lt;comando&gt; [args...]
+       lyra --version
        lyra --check
        lyra --find-tsa-server [HTTPS_URL]
        lyra --proof --find-tsa-server &lt;comando&gt; [args...]

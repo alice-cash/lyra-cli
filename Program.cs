@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 
 Messages.SelectLanguage();
 
@@ -10,6 +11,14 @@ if (args.Length == 0)
 
 try
 {
+    if (args[0] == "--version")
+    {
+        if (args.Length != 1) throw new ArgumentException(Messages.Usage);
+        string version = typeof(Program).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+        Console.WriteLine($"lyra {version.Split('+', 2)[0]}");
+        return 0;
+    }
     if (args[0] == "--find-tsa-server")
     {
         if (args.Length > 2) throw new ArgumentException(Messages.Usage);
