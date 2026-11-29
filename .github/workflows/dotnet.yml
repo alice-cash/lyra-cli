@@ -1,0 +1,37 @@
+name: .NET
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore tests/unit/Lyra.UnitTests.csproj
+      - name: Build Lyra and unit tests
+        run: dotnet build tests/unit/Lyra.UnitTests.csproj -c Release --no-restore
+      - name: C# unit tests
+        run: dotnet run --project tests/unit/Lyra.UnitTests.csproj -c Release --no-build
+      - name: Checkpoint and redaction tests
+        run: python3 tests/checkpoints.py
+      - name: Localization tests
+        run: python3 tests/localization.py
+      - name: Signal handling tests
+        run: python3 tests/signals.py

@@ -32,7 +32,8 @@ for _ in range(1000):
 os.write(1, secret[1:] + b':after')
 """
     with subprocess.Popen([CLI, "--prove", sys.executable, "-c", command, release, secret],
-                          env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True) as proc:
+                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.PIPE, text=True) as proc:
         session = Path(proc.stderr.readline().strip().split("[lyra] session ", 1)[1])
         proof = session / "public/blocks"
         deadline = time.monotonic() + 8
