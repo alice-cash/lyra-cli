@@ -39,8 +39,8 @@
   <data xml:space="preserve" name="BadTiming">
     <value>La suma de verificación de los tiempos no coincide</value>
   </data>
-  <data xml:space="preserve" name="ChangedTools">
-    <value>Se ha modificado la documentación del paquete o el verificador</value>
+  <data xml:space="preserve" name="ChangedTool">
+    <value>Falta el archivo o difiere del índice firmado: {0}</value>
   </data>
   <data xml:space="preserve" name="WrongLength">
     <value>La longitud de la transcripción es incorrecta</value>
@@ -129,7 +129,10 @@
   <data xml:space="preserve" name="Usage">
     <value>uso: lyra &lt;comando&gt; [args...]
        lyra --check
-       lyra --prove &lt;comando&gt; [args...]
+       lyra --find-tsa-server [HTTPS_URL]
+       lyra --proof --find-tsa-server &lt;comando&gt; [args...]
+       lyra --proof &lt;comando&gt; [args...]
+       lyra --playback SESSION [NEW_DIRECTORY]
        lyra --redact SESIÓN DIRECTORIO_NUEVO [DESPLAZAMIENTO:LONGITUD ...]
        lyra --verify SESIÓN | --verify-export DIRECTORIO</value>
   </data>
@@ -137,4 +140,16 @@
     <value>bundle-readme-es</value>
   </data>
   <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS debe ser un número entero entre 1 y 60.</value></data>
+  <data name="NoVerifiedTsa" xml:space="preserve"><value>Ninguna autoridad devolvió un sello de tiempo verificable.</value></data>
+  <data name="SelectedTsa" xml:space="preserve"><value>Autoridad seleccionada {0} ({1:F0} ms).</value></data>
+  <data name="TsaFetching" xml:space="preserve"><value>Obteniendo la lista de autoridades de {0}</value></data>
+  <data name="TsaProbing" xml:space="preserve"><value>Probando {0} autoridades en paralelo…</value></data>
+  <data name="TsaVerified" xml:space="preserve"><value>Verificado {0} ({1:F0} ms)</value></data>
+  <data name="TsaFailed" xml:space="preserve"><value>Sin respuesta verificable de {0}</value></data>
+  <data name="SignedExport" xml:space="preserve"><value>Exportación censurada y sellada en {0}</value></data>
+  <data name="BadTimestamp" xml:space="preserve"><value>La respuesta carece de una fecha de sellado.</value></data>
+  <data name="VerifiedTimestamp" xml:space="preserve"><value>Sello de tiempo de {0}: {1}</value></data>
+  <data name="CheckpointRange" xml:space="preserve"><value>Falló {0} para los desplazamientos de bytes [{1}, {2}).</value></data>
+  <data name="ChangedByte" xml:space="preserve"><value>{0}: byte modificado en el desplazamiento {1} (desde cero).</value></data>
+  <data name="BadDisclosureAt" xml:space="preserve"><value>Divulgación no válida en el byte {0}.</value></data>
 </root>

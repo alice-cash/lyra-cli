@@ -78,7 +78,7 @@ def exercise(directory, sig, live):
         gate.unlink()
         assert proc.wait(timeout=10) == 128 + sig, proc.stderr.read()
         subprocess.run([CLI, "--verify", session], env=env, check=True, capture_output=True)
-        assert (session / "output.bin").read_bytes() == b"x" * size
+        assert (session / "private/output.bin").read_bytes() == b"x" * size
     finally:
         if proc.poll() is None:
             proc.kill()

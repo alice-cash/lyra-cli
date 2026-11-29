@@ -35,7 +35,7 @@ internal static class Messages
     public static string Missing => Get();
     public static string BadIndex => Get();
     public static string BadTiming => Get();
-    public static string ChangedTools => Get();
+    public static string ChangedTool(string path) => Format(nameof(ChangedTool), path);
     public static string WrongLength => Get();
     public static string WrongCount => Get();
     public static string BadDisclosure => Get();
@@ -65,5 +65,17 @@ internal static class Messages
     public static string BadConfig(string line) => Format(nameof(BadConfig), line);
     public static string CannotExecute(string program) => Format(nameof(CannotExecute), program);
     public static string ProgramFailed(string program, string details) => Format(nameof(ProgramFailed), program, details);
+    public static string NoVerifiedTsa => Get();
+    public static string TsaFetching(string url) => Format(nameof(TsaFetching), url);
+    public static string TsaProbing(int count) => Format(nameof(TsaProbing), count);
+    public static string TsaVerified(string endpoint, double milliseconds) => Format(nameof(TsaVerified), endpoint, milliseconds);
+    public static string TsaFailed(string endpoint) => Format(nameof(TsaFailed), endpoint);
+    public static string SelectedTsa(string endpoint, double milliseconds) => Format(nameof(SelectedTsa), endpoint, milliseconds);
+    public static string SignedExport(string path) => Format(nameof(SignedExport), path);
+    public static string BadTimestamp => Get();
+    public static string VerifiedTimestamp(string name, string time) => Format(nameof(VerifiedTimestamp), name, time);
+    public static string CheckpointRange(string name, long start, long end) => Format(nameof(CheckpointRange), name, start, end);
+    public static string ChangedByte(string checkpoint, long offset) => Format(nameof(ChangedByte), checkpoint, offset);
+    public static string BadDisclosureAt(long offset) => Format(nameof(BadDisclosureAt), offset);
     public static string Usage => Get();
 }

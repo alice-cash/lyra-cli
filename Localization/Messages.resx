@@ -39,8 +39,8 @@
   <data xml:space="preserve" name="BadTiming">
     <value>Timing checksum mismatch</value>
   </data>
-  <data xml:space="preserve" name="ChangedTools">
-    <value>Bundle documentation or verifier changed</value>
+  <data xml:space="preserve" name="ChangedTool">
+    <value>File missing or differs from the signed index: {0}</value>
   </data>
   <data xml:space="preserve" name="WrongLength">
     <value>Wrong transcript length</value>
@@ -129,7 +129,10 @@
   <data xml:space="preserve" name="Usage">
     <value>usage: lyra &lt;command&gt; [args...]
        lyra --check
-       lyra --prove &lt;command&gt; [args...]
+       lyra --find-tsa-server [HTTPS_URL]
+       lyra --proof --find-tsa-server &lt;command&gt; [args...]
+       lyra --proof &lt;command&gt; [args...]
+       lyra --playback SESSION [NEW_DIRECTORY]
        lyra --redact SESSION NEW_DIRECTORY [OFFSET:LENGTH ...]
        lyra --verify SESSION | --verify-export DIRECTORY</value>
   </data>
@@ -137,4 +140,16 @@
     <value>bundle-readme</value>
   </data>
   <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS must be a whole number from 1 to 60.</value></data>
+  <data name="NoVerifiedTsa" xml:space="preserve"><value>No authority returned a verifiable timestamp.</value></data>
+  <data name="SelectedTsa" xml:space="preserve"><value>Selected {0} ({1:F0} ms).</value></data>
+  <data name="TsaFetching" xml:space="preserve"><value>Fetching TSA list from {0}</value></data>
+  <data name="TsaProbing" xml:space="preserve"><value>Probing {0} TSA endpoints in parallel…</value></data>
+  <data name="TsaVerified" xml:space="preserve"><value>Verified {0} ({1:F0} ms)</value></data>
+  <data name="TsaFailed" xml:space="preserve"><value>No verified response from {0}</value></data>
+  <data name="SignedExport" xml:space="preserve"><value>Timestamped redacted export saved to {0}</value></data>
+  <data name="BadTimestamp" xml:space="preserve"><value>Timestamp response has no signing time.</value></data>
+  <data name="VerifiedTimestamp" xml:space="preserve"><value>TSA time for {0}: {1}</value></data>
+  <data name="CheckpointRange" xml:space="preserve"><value>{0} failed for byte offsets [{1}, {2}).</value></data>
+  <data name="ChangedByte" xml:space="preserve"><value>{0}: byte changed at offset {1} (zero-based).</value></data>
+  <data name="BadDisclosureAt" xml:space="preserve"><value>Invalid disclosure at byte offset {0}.</value></data>
 </root>

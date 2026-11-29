@@ -26,14 +26,16 @@ with tempfile.TemporaryDirectory() as tmp:
     result = run(CLI, "--prove", "printf", "hello")
     assert "[lyra] sesión " in result.stderr
     session, = (root / ".local/share/lyra/sessions").iterdir()
-    assert (session / "exit.txt").read_text().startswith("exit code 0 after ")
-    assert "," not in (session / "exit.txt").read_text()
+    assert (session / "private/exit.txt").read_text().startswith("exit code 0 after ")
+    assert "," not in (session / "private/exit.txt").read_text()
+    run(sys.executable, "-I", session / "public/verify.py", language="en")
     export = root / "export"
     run(CLI, "--redact", session, export, "1:2", language="en")
-    assert (export / "README.md").read_bytes() == (session / "proof/README.md").read_bytes()
-    assert "Verificación de la grabación" in (export / "README.md").read_text()
+    assert (export / "public/signed-tools/README.md").read_bytes() == (session / "public/README.md").read_bytes()
+    assert "Verificación de la grabación" in (export / "public/signed-tools/README.md").read_text()
+    run(sys.executable, "-I", export / "public/verify.py", language="en")
     for language, message in [("es-MX", "Se han verificado"), ("en", "Verified"), ("fr", "Verified")]:
-        verified = run(sys.executable, "-I", export / "verify.py", export, "--ca", root / "ca.pem", language=language)
+        verified = run(sys.executable, "-I", export / "public/verify.py", export, "--ca", root / "ca.pem", language=language)
         assert message in verified.stdout
 
 print("Verified localized CLI, signed README, cross-language verification and English fallback.")

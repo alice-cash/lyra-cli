@@ -24,10 +24,9 @@ internal sealed class Proof : IDisposable
         int seconds = 15;
         if (setting != null && (!int.TryParse(setting, out seconds) || seconds is < 1 or > 60))
             throw new ArgumentException(Messages.CheckpointInterval);
-        DirectoryPath = Path.Combine(directory, Evidence.Proof);
-        Directory.CreateDirectory(DirectoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        output = Session.NewFile(directory, Evidence.Output);
-        salts = Session.NewFile(directory, Evidence.Salts);
+        DirectoryPath = Evidence.PublicDirectory(directory);
+        output = Session.NewFile(Evidence.PrivateDirectory(directory), Evidence.Output);
+        salts = Session.NewFile(Evidence.PrivateDirectory(directory), Evidence.Salts);
         timer = new PeriodicTimer(TimeSpan.FromSeconds(seconds));
         worker = RunTimer();
     }
@@ -69,12 +68,9 @@ internal sealed class Proof : IDisposable
 
     private void AddBlock()
     {
-        var random = RandomNumberGenerator.GetBytes(used * Merkle.SaltSize);
-        salts.Write(random);
-        var leaves = new byte[used][];
-        for (int i = 0; i < used; i++)
-            leaves[i] = Merkle.Leaf(buffer[i], random.AsSpan(i * Merkle.SaltSize, Merkle.SaltSize));
-        roots.AppendData(Merkle.Root(leaves, 0, used));
+        byte[] seed = RandomNumberGenerator.GetBytes(Merkle.SaltSize);
+        salts.Write(seed);
+        roots.AppendData(SeedWitness.Root(buffer.AsSpan(0, used), seed));
         used = 0;
     }
 
@@ -93,8 +89,9 @@ internal sealed class Proof : IDisposable
         }
         // The timer has one consumer. Capture continues while the authority signs.
         string name = Block(++checkpoints);
-        Session.Write(DirectoryPath, name, Statement(sessionId, checkpoints, end, previous, digest, interval: true));
-        string path = Path.Combine(DirectoryPath, name);
+        string blocks = Evidence.BlockDirectory(DirectoryPath);
+        Session.Write(blocks, name, Statement(sessionId, checkpoints, end, previous, digest, interval: true));
+        string path = Path.Combine(blocks, name);
         Timestamp.Sign(path);
         previous = Merkle.HashFile(path + Evidence.ReceiptExtension);
         signedLength = end;
@@ -107,9 +104,12 @@ internal sealed class Proof : IDisposable
         Checkpoint();
         output.Dispose();
         salts.Dispose();
-        Session.Seal(directory, proof: true);
-        Timestamp.Sign(Path.Combine(directory, Evidence.PrivateManifest));
-        using (var salt = Session.NewFile(directory, Evidence.ArchiveSalt))
+        string privateDirectory = Evidence.PrivateDirectory(directory);
+        Session.Seal(privateDirectory, proof: true);
+        Timestamp.Sign(Path.Combine(privateDirectory, Evidence.PrivateManifest));
+        Timestamp.SaveCertificates(Path.Combine(privateDirectory, Evidence.PrivateManifest + Evidence.ReceiptExtension),
+            Path.Combine(privateDirectory, Evidence.TsaCertificates));
+        using (var salt = Session.NewFile(Evidence.PrivateDirectory(directory), Evidence.ArchiveSalt))
             salt.Write(RandomNumberGenerator.GetBytes(Merkle.SaltSize));
         Playback.WriteTools(DirectoryPath);
         string readme = Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Readme));
@@ -117,7 +117,7 @@ internal sealed class Proof : IDisposable
         string timing = Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Timing));
         string ciphertext = archiveFile == null ? "-" : Merkle.HashFile(archiveFile);
         Session.Write(DirectoryPath, Evidence.Index, FormattableString.Invariant(
-            $"{Evidence.IntervalIndexVersion}\n{sessionId}\n{checkpoints}\n{length}\n{previous}\n{Convert.ToHexString(Merkle.PrivateDigest(directory))}\n{timing}\n{ciphertext}\n{readme}\n{verifier}\n"));
+            $"{Evidence.CompactIndexVersion}\n{sessionId}\n{checkpoints}\n{length}\n{previous}\n{Convert.ToHexString(Merkle.PrivateDigest(directory))}\n{timing}\n{ciphertext}\n{readme}\n{verifier}\n"));
         Session.Write(DirectoryPath, Evidence.FinalManifest, $"{Merkle.HashFile(Path.Combine(DirectoryPath, Evidence.Index))}  {Evidence.Index}\n");
         Timestamp.Sign(Path.Combine(DirectoryPath, Evidence.FinalManifest));
     }

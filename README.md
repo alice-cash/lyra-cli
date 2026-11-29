@@ -11,11 +11,11 @@ From the repository root, substitute your endpoint and certificate path, then ru
 ```sh
 export LYRA_TSA_URL='https://your-authority.example/timestamp'
 export LYRA_TSA_CA='/path/to/trusted-tsa-ca.pem'
-dotnet run --project lyra.csproj -- --prove bash
-# Or use --prove ssh user@host
+dotnet run --project lyra.csproj -- --proof bash
+# Or use --proof ssh user@host
 ```
 
-Lyra prints the private session directory. Exit the recorded command to finalize it. With LYRA_TSA_URL set, a plain command uses the same proof mode. Without the endpoint, a plain command creates the original local recording. Explicit --prove requires the authority configuration.
+Lyra prints the private session directory. Exit the recorded command to finalize it. With LYRA_TSA_URL set, a plain command uses the same proof mode. Without the endpoint, a plain command creates the original local recording. Explicit --proof requires the authority configuration.
 
 ## Keep an encrypted output archive
 
@@ -30,7 +30,7 @@ Transfer the public certificate to the recorder. Set these variables alongside t
 ```sh
 export LYRA_ARCHIVE_PUBLIC_KEY=/path/to/lyra-recipient.asc
 export LYRA_ARCHIVE_DIR=/secondary-volume/lyra
-dotnet run --project lyra.csproj -- --prove ssh user@host
+dotnet run --project lyra.csproj -- --proof ssh user@host
 ```
 
 GnuPG encrypts the live PTY output stream. The archive directory receives ciphertext at `<session-id>/output.gpg.partial` and Lyra renames it to `output.gpg` when encryption finishes successfully. Keep the private key on the recovery machine. The private working session under log_dir still holds plaintext for selecting and verifying redactions. Choose the export directory as the directory to hand over.
@@ -39,7 +39,7 @@ On the recovery machine, decrypt with `gpg --output recovered.bin --decrypt /pat
 
 ## Redact and verify
 
-Use the private output.bin to select ranges. For example, inspect offsets locally with `hexdump -C /path/to/session/output.bin`. Offsets count raw bytes from zero, including carriage returns, escape sequences and each byte of a multibyte character. A terminal may print the same text more than once, including during interactive editing.
+Use the private output.bin to select ranges. For example, inspect offsets locally with `hexdump -C /path/to/session/private/output.bin`. Offsets count raw bytes from zero, including carriage returns, escape sequences and each byte of a multibyte character. A terminal may print the same text more than once, including during interactive editing.
 
 ```sh
 dotnet run --project lyra.csproj -- --verify /path/to/session
@@ -47,19 +47,19 @@ dotnet run --project lyra.csproj -- --redact /path/to/session /path/to/new-expor
 dotnet run --project lyra.csproj -- --verify-export /path/to/new-export
 ```
 
-Each argument is a decimal offset and byte count. The example hides six bytes starting at offset 4093 and eleven bytes later in the stream. The new directory contains output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Omit the byte ranges to create a full disclosure. Share only the export directory. A recipient needs their own trusted CA bundle via LYRA_TSA_CA and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
+Each argument is a decimal offset and byte count. The example hides six bytes starting at offset 4093 and eleven bytes later in the stream. The new directory contains public/output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Omit the byte ranges to create a full disclosure. Share only the export directory. A recipient needs their own trusted CA bundle via LYRA_TSA_CA and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
 
 ## What verification establishes
 
 Lyra requests one timestamp every 15 seconds when new output has arrived. Set `LYRA_CHECKPOINT_SECONDS=60` to request one per minute. The valid range is 1–60 whole seconds. An idle interval makes no request. Shutdown immediately seals any pending bytes, followed by the private and public final manifests.
 
-Each interval is divided into 4,096-byte blocks and a possible partial block. Each block gets a Merkle root. Every byte has an independent random 32-byte secret salt. A leaf hashes the prefix byte 0, the output byte and its salt with SHA-256. An internal node hashes prefix byte 1 followed by its two child hashes. The checkpoint commits to the SHA-256 digest of the ordered block roots, a random session ID, the checkpoint number, cumulative byte length and the SHA-512 digest of the previous timestamp response. Lyra checks each RFC 3161 response against its request and trusted CA before proceeding. External requests contain a message imprint and nonce.
+Each interval is divided into 4,096-byte blocks and a possible partial block. Each block gets a Merkle root. Each block starts with an independent random 32-byte seed. Child seeds are HMAC-SHA-256 of the parent seed keyed over the single byte 0 for left or 1 for right. Each leaf uses its derived seed as its salt. A leaf hashes the prefix byte 0, the output byte and its salt with SHA-256. An internal node hashes prefix byte 1 followed by its two child hashes. The checkpoint commits to the SHA-256 digest of the ordered block roots, a random session ID, the checkpoint number, cumulative byte length and the SHA-512 digest of the previous timestamp response. Lyra checks each RFC 3161 response against its request and trusted CA before proceeding. External requests contain a message imprint and nonce.
 
-At exit, Lyra timestamps truth/end-of-session.sha512, which lists the original session files. It also timestamps proof/final.sha512, which authenticates the final checkpoint count, length, chain tip and a blinded commitment to that private manifest. This allows recipients to verify completion without receiving a guessable checksum of the original transcript. An empty session has a signed final index with zero checkpoints. A disclosed byte carries its salt. A hidden byte carries only its leaf hash. Positions and lengths remain visible.
+At exit, Lyra timestamps private/end-of-session.sha512, which lists the original session files. It also timestamps public/final.sha512, which authenticates the final checkpoint count, length, chain tip and a blinded commitment to that private manifest. This allows recipients to verify completion without receiving a guessable checksum of the original transcript. An empty session has a signed final index with zero checkpoints. A visible subtree carries one seed. A hidden subtree carries only its original Merkle hash. The witness stores nodes in preorder using tag 1 followed by a 32-byte seed, tag 0 followed by a 32-byte hash, or tag 2 followed by the two child records. Positions and lengths remain visible.
 
 The timestamps establish that the committed data existed by the authority’s recorded times. Operator identity, the remote machine’s identity and the truthfulness of displayed output require separate evidence. For new recordings the signed index authenticates the output timing and window sizes used to reconstruct the redacted playback. Per-block proofs and selective disclosure cover raw output.bin.
 
-Proof mode stores 32 bytes of private salt per output byte and requests timestamps in the background. A slow authority can delay a receipt beyond the requested interval. Large outputs can therefore be slow and space-intensive. If a checkpoint fails, Lyra reports the error, continues recording locally, and exits unsuccessfully without a completed proof. Earlier signed checkpoints remain in the private directory.
+Proof mode stores one 32-byte private seed per block and requests timestamps in the background. Older recordings and exports retain their original per-byte witness format. A slow authority can delay a receipt beyond the requested interval. Large outputs can therefore be slow and space-intensive. If a checkpoint fails, Lyra reports the error, continues recording locally, and exits unsuccessfully without a completed proof. Earlier signed checkpoints remain in public/blocks/.
 
 ## Stop a recording gracefully
 
@@ -78,3 +78,46 @@ LYRA_LANGUAGE=es dotnet run --project lyra.csproj -- --check
 New proof sessions include the README in the recording language. Later exports preserve the signed README, and the standalone verifier uses the recipient's language for its own messages. Command names, byte offsets and proof formats are shared across languages.
 
 The C# message catalogs are in Localization/Messages.resx and Localization/Messages.es.resx. To add a language, copy the English catalog to Messages.<culture>.resx, translate the values and preserve numbered placeholders such as {0}. The standalone verifier carries its own message catalog so it can run independently.
+
+## Find a timestamp authority
+
+Lyra uses the system CA bundle by default. Set `LYRA_TSA_CA` to use a PEM bundle of independently trusted timestamping roots, then run `dotnet run --project lyra.csproj -- --find-tsa-server`. Lyra fetches the ai.moda server list and sends an RFC 3161 POST containing a random test imprint to each distinct HTTPS endpoint. It selects the fastest response that verifies against the request and the configured roots.
+
+Pass an alternate HTTPS list URL after the flag or set `LYRA_TSA_SERVERS_URL`. Custom lists use the same JSON array of objects with a `url` property. Lyra saves the winner in `$XDG_CONFIG_HOME/lyra/tsa-server`, defaulting to `~/.config/lyra/tsa-server`. Subsequent `--proof` runs use that endpoint unless `LYRA_TSA_URL` is set.
+
+A completed session includes `private/tsa-certificates.pem`, extracted from the verified private manifest receipt. Each timestamp receipt also retains its embedded certificates. Continue using the independently trusted roots to verify receipts.
+
+To discover an authority and record in one invocation, run
+`dotnet run -- --proof --find-tsa-server bash`. This selects the endpoint for this
+session and saves a copy of the CA bundle used for verification under
+`private/tsa-ca.pem`. The recorder uses that copy for its timestamp requests.
+When verifying evidence received from someone else, obtain the trusted CA bundle
+independently.
+
+The earlier `--prove` spelling is also accepted.
+
+Each local session stores original output, playback, salts, command details and the private manifest in `private/`. The signed index, timing and verification tools live in `public/`, with checkpoint statements and receipts in `public/blocks/`. Use the redaction command to create the shareable export. Exports contain only public/, with checkpoint files in public/blocks/, the verifier and playback directly in public/, and a copy of the CA bundle and final receipt certificates.
+
+Run `python3 /path/to/session/public/verify.py` to verify a local session from any working directory. The script locates the session relative to itself and uses `--ca`, `LYRA_TSA_CA`, or the system CA bundle, in that order. An export's verifier also defaults to its own directory. For sessions created before this change, use `lyra --verify /path/to/session` or pass the session path to the current `bundle/verify.py`.
+
+## Redact during playback
+
+Run `lyra --playback SESSION [NEW_DIRECTORY]` in a terminal. Without an export
+directory, Lyra creates a timestamped sibling directory. Use Up and Down to move
+a line, Page Up and Page Down to move a screen, Home and End to jump to the
+beginning or end, and Left and Right to move one character. Space plays or pauses
+using recorded output timing. The viewer displays the transcript with control
+characters represented as dots.
+
+Press R, move to the start, press Space, move to the end, and press Space again.
+Type Y to queue the range. Repeat to add more ranges. U removes the last queued range. Press Enter, confirm the export with Y, and enter a reason. The cursor marks a boundary before the
+current character, so move past the last character to include it. Esc cancels
+selection. Q exits. The reason is included in the export, so keep private text
+out of it.
+
+Lyra saves the stated reason, byte ranges, and the recorder’s UTC export date in `redaction.json` and timestamps
+`redaction.sha512`, which covers the complete export. The original session stays
+in place. Use `lyra --verify-export NEW_DIRECTORY` to check the export and its
+redaction timestamp.
+
+The original checkpoint receipts establish when the original byte commitments existed. Verification checks every byte position against those commitments. It checks visible byte values directly and uses the original leaf commitments for hidden byte values. The redaction receipt separately timestamps the export and its stated reason. The date written by Lyra comes from the recorder clock.

@@ -31,7 +31,8 @@ internal static class Session
         var now = DateTimeOffset.UtcNow;
         string id = $"{now.ToUnixTimeSeconds()}-{now.Ticks % TimeSpan.TicksPerSecond * 100:D9}-{Environment.ProcessId}";
         string directory = Path.Combine(LogDirectory(), "sessions", id);
-        CreatePrivateDirectory(Path.GetFullPath(Path.Combine(directory, "truth")));
+        CreatePrivateDirectory(Path.GetFullPath(Path.Combine(directory, Evidence.Private)));
+        CreatePrivateDirectory(Path.GetFullPath(Path.Combine(directory, Evidence.Public, Evidence.Blocks)));
         return directory;
     }
 
