@@ -65,12 +65,12 @@ internal static class Session
 
     public static readonly string[] ArchiveFiles = [Evidence.Command, Evidence.Exit, Evidence.Output, Evidence.Salts, Evidence.Cast];
 
-    public static void Seal(string directory, bool proof = false)
+    public static void Seal(string directory)
     {
         var manifest = new StringBuilder();
-        foreach (var name in proof ? ArchiveFiles.AsEnumerable() : Directory.EnumerateFiles(directory).Select(path => Path.GetFileName(path)!).Order(StringComparer.Ordinal))
+        foreach (var name in ArchiveFiles)
         {
-            using var input = File.OpenRead(Path.Combine(directory, name!));
+            using var input = File.OpenRead(Path.Combine(directory, name));
             string digest = Convert.ToHexString(SHA512.HashData(input)).ToLowerInvariant();
             manifest.Append($"{digest}  {name}\n");
         }

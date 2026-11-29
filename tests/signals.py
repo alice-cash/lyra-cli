@@ -61,7 +61,7 @@ def exercise(directory, sig, live):
                LYRA_TSA_URL="https://test.invalid")
     size = 4097 if live else 17
     command = f"import os,time; os.write(1,b'x'*{size}); time.sleep({30 if live else 0})"
-    proc = subprocess.Popen([CLI, "--prove", sys.executable, "-c", command], env=env,
+    proc = subprocess.Popen([CLI, sys.executable, "-c", command], env=env,
                             start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.PIPE, text=True)
     try:

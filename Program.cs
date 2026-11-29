@@ -11,6 +11,21 @@ if (args.Length == 0)
 
 try
 {
+    if (args[0] is "-h" or "--help")
+    {
+        if (args.Length > 2 || (args.Length == 2 && args[1] != "all"))
+        {
+            Console.Error.WriteLine(Messages.Usage);
+            return 2;
+        }
+        Console.WriteLine(Messages.Usage);
+        if (args.Length == 2)
+        {
+            Console.WriteLine();
+            Console.WriteLine(Messages.HelpExamples);
+        }
+        return 0;
+    }
     if (args[0] == "--version")
     {
         if (args.Length != 1) throw new ArgumentException(Messages.Usage);
@@ -19,38 +34,21 @@ try
         Console.WriteLine($"lyra {version.Split('+', 2)[0]}");
         return 0;
     }
-    if (args[0] == "--find-tsa-server")
-    {
-        if (args.Length > 2) throw new ArgumentException(Messages.Usage);
-        await TsaDiscovery.Find(args.ElementAtOrDefault(1));
-        return 0;
-    }
-    if (args[0] == "--check")
-    {
-        bool ready = true;
-        foreach (string program in new[] { "sha512sum", "openssl", "curl", "script", "setsid" })
-        {
-            bool found = Terminal.FindProgram(program) != null;
-            Console.WriteLine($"{(found ? Messages.Found : Messages.Missing),-8}{program}");
-            ready &= found;
-        }
-        return ready ? 0 : 1;
-    }
-
-    if (args[0] is "--verify" or "--verify-export")
+    if (args[0] == "--verify")
     {
         if (args.Length != 2) throw new ArgumentException(Messages.ExpectedDirectory);
+        var (directoryPath, isExport) = Evidence.VerificationTarget(args[1]);
         var timestamps = new List<string>();
         try
         {
-            Disclosure.Verify(args[1], args[0] == "--verify-export",
+            Disclosure.Verify(directoryPath, isExport,
                 (name, time) => timestamps.Add(Messages.VerifiedTimestamp(name, time)));
         }
         finally
         {
             foreach (string timestamp in timestamps) Console.WriteLine(timestamp);
         }
-        Console.WriteLine(Messages.Verified);
+        Console.WriteLine(isExport ? Messages.VerifiedExport : Messages.Verified);
         return 0;
     }
     if (args[0] == "--playback")
@@ -60,28 +58,30 @@ try
         if (saved != null) Console.WriteLine(Messages.SignedExport(saved));
         return 0;
     }
+    if (args[0] is "--dump" or "--raw")
+    {
+        if (args.Length is < 2 or > 3) throw new ArgumentException(Messages.Usage);
+        Transcript.Print(args[1], args.ElementAtOrDefault(2), raw: args[0] == "--raw");
+        return 0;
+    }
     if (args[0] == "--redact")
     {
-        if (args.Length < 3) throw new ArgumentException(Messages.ExpectedExport);
+        if (args.Length < 4) throw new ArgumentException(Messages.ExpectedExport);
         Disclosure.Export(args[1], args[2], args[3..]);
         Console.WriteLine(Messages.VerifiedExport);
         return 0;
     }
-    bool proofFlag = args[0] is "--proof" or "--prove";
-    bool discover = proofFlag && args.Length >= 2 && args[1] == "--find-tsa-server";
-    bool prove = proofFlag || Environment.GetEnvironmentVariable("LYRA_TSA_URL") != null;
-    if (discover) args = args[2..];
-    else if (proofFlag) args = args[1..];
-    if (args.Length == 0) throw new ArgumentException(Messages.ExpectedCommand);
+    if (args[0].StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException(Messages.Usage);
     using var shutdown = new RecordingShutdown();
-    if (discover) Timestamp.SessionEndpoint = await TsaDiscovery.Find(null, save: false);
-    if (prove) Timestamp.CheckConfiguration();
+    Timestamp.CheckConfiguration();
+    string[] requiredPrograms = ["sha512sum", "openssl", "curl", "script", "setsid"];
+    string[] unavailable = requiredPrograms.Where(name => Terminal.FindProgram(name) == null).ToArray();
+    if (unavailable.Length != 0) throw new IOException(Messages.CannotExecute(string.Join(", ", unavailable)));
     string directory = Session.Create();
     string privateDirectory = Path.Combine(directory, Evidence.Private);
-    if (discover) Timestamp.SaveTrust(privateDirectory);
-    if (prove) Session.Write(privateDirectory, Evidence.TsaEndpoint, Timestamp.Authority + "\n");
+    Session.Write(privateDirectory, Evidence.TsaEndpoint, Timestamp.Authority + "\n");
     using var archive = EncryptedArchive.Start(directory);
-    using var proof = prove ? new Proof(directory) : null;
+    using var proof = new Proof(directory);
     Session.Write(privateDirectory, Evidence.Command, $"{Session.Quote(args[0])} [{string.Join(", ", args.Skip(1).Select(Session.Quote))}]\n");
     Console.Error.WriteLine(Messages.SessionStarted(directory));
 
@@ -113,8 +113,7 @@ try
                 : $"{elapsed.TotalMilliseconds:F1}ms";
             string summary = Messages.ExitSummary(code, duration.ToString());
             Session.Write(privateDirectory, Evidence.Exit, FormattableString.Invariant($"exit code {code} after {duration}\n"));
-            if (proof == null) Session.Seal(privateDirectory);
-            else if (captured && saved) proof.Finish(directory, archiveFile);
+            if (captured && saved) proof.Finish(directory, archiveFile);
             try { Console.Error.WriteLine($"[lyra] {summary}"); } catch (IOException) { }
         }
     }

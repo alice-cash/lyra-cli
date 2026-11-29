@@ -25,13 +25,16 @@ internal static class Terminal
         return null;
     }
 
+    [DllImport("libc", EntryPoint = "faccessat", CharSet = CharSet.Ansi)]
+    private static extern int FileAccessAt(int directoryFd, string path, int mode, int flags);
+
     public static string? FindProgram(string name)
     {
         foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':'))
         {
             string path = name.Contains('/') ? name : Path.Combine(directory, name);
-            if (File.Exists(path) && (File.GetUnixFileMode(path) &
-                (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
+            const int atFdcwd = -100, execute = 1, atEaccess = 0x200;
+            if (File.Exists(path) && FileAccessAt(atFdcwd, path, execute, atEaccess) == 0)
                 return Path.GetFullPath(path);
         }
         return null;

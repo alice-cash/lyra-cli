@@ -22,16 +22,7 @@
     <value>Expected a directory to verify</value>
   </data>
   <data xml:space="preserve" name="ExpectedExport">
-    <value>Expected SESSION NEW_DIRECTORY [OFFSET:LENGTH ...]</value>
-  </data>
-  <data xml:space="preserve" name="ExpectedCommand">
-    <value>Expected a command to record</value>
-  </data>
-  <data xml:space="preserve" name="Found">
-    <value>ok</value>
-  </data>
-  <data xml:space="preserve" name="Missing">
-    <value>MISSING</value>
+    <value>Expected SESSION NEW_DIRECTORY OFFSET:LENGTH:REASON [OFFSET:LENGTH[:REASON] ...]</value>
   </data>
   <data xml:space="preserve" name="BadIndex">
     <value>Invalid proof index</value>
@@ -85,13 +76,10 @@
     <value>util-linux script is required</value>
   </data>
   <data xml:space="preserve" name="AuthorityConfig">
-    <value>Set LYRA_TSA_URL to your RFC 3161 authority's HTTP or HTTPS endpoint.</value>
+    <value>Set LYRA_TSA_URL or write your RFC 3161 authority's URL to {0}.</value>
   </data>
   <data xml:space="preserve" name="TrustConfig">
     <value>Set LYRA_TSA_CA to the trusted TSA CA PEM file.</value>
-  </data>
-  <data xml:space="preserve" name="HttpsRequired">
-    <value>The TSA server list requires an HTTPS URL.</value>
   </data>
   <data xml:space="preserve" name="MissingCA">
     <value>TSA CA file missing</value>
@@ -128,25 +116,42 @@
   </data>
   <data xml:space="preserve" name="Usage">
     <value>usage: lyra &lt;command&gt; [args...]
+       lyra -h | --help [all]
        lyra --version
-       lyra --check
-       lyra --find-tsa-server [HTTPS_URL]
-       lyra --proof --find-tsa-server &lt;command&gt; [args...]
-       lyra --proof &lt;command&gt; [args...]
        lyra --playback SESSION [NEW_DIRECTORY]
-       lyra --redact SESSION NEW_DIRECTORY [OFFSET:LENGTH ...]
-       lyra --verify SESSION | --verify-export DIRECTORY</value>
+       lyra --dump SESSION [OFFSET:LENGTH]
+       lyra --raw SESSION [OFFSET:LENGTH]
+       lyra --redact SESSION NEW_DIRECTORY OFFSET:LENGTH:REASON [OFFSET:LENGTH[:REASON] ...]
+       lyra --verify DIRECTORY
+
+Run lyra --help all for examples.</value>
+  </data>
+  <data name="HelpExamples" xml:space="preserve">
+    <value>Record a command
+  export LYRA_TSA_URL='https://your-authority.example/timestamp'
+  lyra bash
+Substitute your authority's URL. Lyra prints the session path.
+Exit the shell to finalize the recording.
+
+Review and redact interactively
+  lyra --playback SESSION
+Press R to select text and use Space to mark the boundaries.
+
+Inspect or extract bytes
+  lyra --dump SESSION 64:16
+  lyra --raw SESSION 64:16 &gt; excerpt.bin
+Both commands read 16 bytes starting at decimal offset 64 (counting from zero).
+
+Redact and verify
+  lyra --redact SESSION EXPORT '64:4:API key' 90:8
+  lyra --verify EXPORT
+Both ranges use the reason “API key”. The export includes the reason.
+You can also run lyra --verify SESSION to check the original recording.</value>
   </data>
   <data name="BundleReadmeResource" xml:space="preserve">
     <value>bundle-readme</value>
   </data>
   <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS must be a whole number from 1 to 60.</value></data>
-  <data name="NoVerifiedTsa" xml:space="preserve"><value>No authority returned a verifiable timestamp.</value></data>
-  <data name="SelectedTsa" xml:space="preserve"><value>Selected {0} ({1:F0} ms).</value></data>
-  <data name="TsaFetching" xml:space="preserve"><value>Fetching TSA list from {0}</value></data>
-  <data name="TsaProbing" xml:space="preserve"><value>Probing {0} TSA endpoints in parallel…</value></data>
-  <data name="TsaVerified" xml:space="preserve"><value>Verified {0} ({1:F0} ms)</value></data>
-  <data name="TsaFailed" xml:space="preserve"><value>No verified response from {0}</value></data>
   <data name="SignedExport" xml:space="preserve"><value>Timestamped redacted export saved to {0}</value></data>
   <data name="BadTimestamp" xml:space="preserve"><value>Timestamp response has no signing time.</value></data>
   <data name="VerifiedTimestamp" xml:space="preserve"><value>TSA time for {0}: {1}</value></data>

@@ -466,7 +466,8 @@ if __name__ == "__main__":
     for name, value in times:
         print(text("VerifiedTimestamp").format(name, value))
     if redaction:
-        for label, key in (("RedactionRanges", "ranges"), ("RedactionReason", "reason"),
+        # Older records use one reason for the entire list of ranges.
+        for label, key in (("RedactionRanges", "redactions"), ("RedactionRanges", "ranges"), ("RedactionReason", "reason"),
                            ("RedactionDate", "redactedAtUtc")):
             if key in redaction:
                 print(f"{text(label)}: {json.dumps(redaction[key])}")

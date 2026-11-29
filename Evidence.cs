@@ -32,6 +32,28 @@ internal static class Evidence
     public const string BlockStatement = "lyra-output-v1";
     public const string IndexVersion = "lyra-final-v2";
 
+    public static (string DirectoryPath, bool IsExport) VerificationTarget(string path)
+    {
+        string directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(Messages.ExpectedDirectory);
+
+        // A session's public directory authenticates the private transcript in its sibling.
+        if (Path.GetFileName(directory) == Public && File.Exists(Path.Combine(directory, Index))
+            && Directory.GetParent(directory) is { } parent && Directory.Exists(Path.Combine(parent.FullName, Private)))
+            return (parent.FullName, false);
+
+        // Prefer full session verification whenever private evidence is present.
+        if (Directory.Exists(Path.Combine(directory, Private)) || Directory.Exists(Path.Combine(directory, "truth"))
+            || File.Exists(Path.Combine(directory, Salts)))
+            return (directory, false);
+
+        // Current exports wrap their files in public/. Flat and older proof/ exports
+        // keep the disclosure witness directly in the supplied directory.
+        bool isExport = File.Exists(Path.Combine(directory, Public, Witness))
+            || File.Exists(Path.Combine(directory, Witness));
+        return (directory, isExport);
+    }
+
     public static string PrivateDirectory(string session)
     {
         string directory = Path.Combine(session, Private);

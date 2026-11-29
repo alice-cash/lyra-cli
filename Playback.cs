@@ -23,7 +23,7 @@ internal static class Playback
             Path.Combine(Evidence.PublicDirectory(directory), Evidence.Timing), result })
             start.ArgumentList.Add(arg);
         using var child = Process.Start(start) ?? throw new IOException(Messages.StartFailed("python3"));
-        child.WaitForExit();
+        await child.WaitForExitAsync();
         if (child.ExitCode != 0) throw new IOException(Messages.PlaybackFailed);
         if (!File.Exists(result)) return null;
 
@@ -31,11 +31,6 @@ internal static class Playback
             ?? throw new InvalidDataException(Messages.BadDisclosure);
         directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         destination ??= directory + "-redacted-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff");
-        string endpoint = Path.Combine(Evidence.PrivateDirectory(directory), Evidence.TsaEndpoint);
-        if (Environment.GetEnvironmentVariable("LYRA_TSA_URL") == null && File.Exists(endpoint))
-            Timestamp.SessionEndpoint = File.ReadAllText(endpoint).Trim();
-        if (Timestamp.ConfiguredEndpoint == null) Timestamp.SessionEndpoint = await TsaDiscovery.Find(null, save: false);
-        Timestamp.CheckConfiguration();
         Disclosure.Export(directory, destination,
             selection.Ranges, selection.Reason);
         return Path.GetFullPath(destination);

@@ -30,9 +30,6 @@ internal static class Messages
     public static string VerifiedExport => Get();
     public static string ExpectedDirectory => Get();
     public static string ExpectedExport => Get();
-    public static string ExpectedCommand => Get();
-    public static string Found => Get();
-    public static string Missing => Get();
     public static string BadIndex => Get();
     public static string BadTiming => Get();
     public static string ChangedTool(string path) => Format(nameof(ChangedTool), path);
@@ -50,10 +47,9 @@ internal static class Messages
     public static string ProofIncomplete => Get();
     public static string NoHome => Get();
     public static string ScriptRequired => Get();
-    public static string AuthorityConfig => Get();
+    public static string AuthorityConfig(string path) => Format(nameof(AuthorityConfig), path);
     public static string TrustConfig => Get();
     public static string HttpEndpointRequired => Get();
-    public static string HttpsRequired => Get();
     public static string MissingCA => Get();
     public static string Integrity(string name) => Format(nameof(Integrity), name);
     public static string Range(string range) => Format(nameof(Range), range);
@@ -66,17 +62,12 @@ internal static class Messages
     public static string BadConfig(string line) => Format(nameof(BadConfig), line);
     public static string CannotExecute(string program) => Format(nameof(CannotExecute), program);
     public static string ProgramFailed(string program, string details) => Format(nameof(ProgramFailed), program, details);
-    public static string NoVerifiedTsa => Get();
-    public static string TsaFetching(string url) => Format(nameof(TsaFetching), url);
-    public static string TsaProbing(int count) => Format(nameof(TsaProbing), count);
-    public static string TsaVerified(string endpoint, double milliseconds) => Format(nameof(TsaVerified), endpoint, milliseconds);
-    public static string TsaFailed(string endpoint) => Format(nameof(TsaFailed), endpoint);
-    public static string SelectedTsa(string endpoint, double milliseconds) => Format(nameof(SelectedTsa), endpoint, milliseconds);
     public static string SignedExport(string path) => Format(nameof(SignedExport), path);
     public static string BadTimestamp => Get();
     public static string VerifiedTimestamp(string name, string time) => Format(nameof(VerifiedTimestamp), name, time);
     public static string CheckpointRange(string name, long start, long end) => Format(nameof(CheckpointRange), name, start, end);
     public static string ChangedByte(string checkpoint, long offset) => Format(nameof(ChangedByte), checkpoint, offset);
     public static string BadDisclosureAt(long offset) => Format(nameof(BadDisclosureAt), offset);
+    public static string HelpExamples => Get();
     public static string Usage => Get();
 }

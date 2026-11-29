@@ -22,16 +22,7 @@
     <value>Indique el directorio que desea verificar</value>
   </data>
   <data xml:space="preserve" name="ExpectedExport">
-    <value>Indique SESIÓN DIRECTORIO_NUEVO [DESPLAZAMIENTO:LONGITUD ...]</value>
-  </data>
-  <data xml:space="preserve" name="ExpectedCommand">
-    <value>Indique el comando que desea grabar</value>
-  </data>
-  <data xml:space="preserve" name="Found">
-    <value>ok</value>
-  </data>
-  <data xml:space="preserve" name="Missing">
-    <value>FALTA</value>
+    <value>Indique SESIÓN DIRECTORIO_NUEVO DESPLAZAMIENTO:LONGITUD:MOTIVO [DESPLAZAMIENTO:LONGITUD[:MOTIVO] ...]</value>
   </data>
   <data xml:space="preserve" name="BadIndex">
     <value>Índice de prueba no válido</value>
@@ -85,13 +76,10 @@
     <value>Se requiere el programa script de util-linux</value>
   </data>
   <data xml:space="preserve" name="AuthorityConfig">
-    <value>Configure LYRA_TSA_URL con la URL HTTP o HTTPS de su autoridad de sellado de tiempo RFC 3161.</value>
+    <value>Configure LYRA_TSA_URL o escriba la URL de su autoridad RFC 3161 en {0}.</value>
   </data>
   <data xml:space="preserve" name="TrustConfig">
     <value>Configure LYRA_TSA_CA con la ruta al archivo PEM de la autoridad de certificación de confianza.</value>
-  </data>
-  <data xml:space="preserve" name="HttpsRequired">
-    <value>La lista de autoridades requiere una URL HTTPS.</value>
   </data>
   <data xml:space="preserve" name="MissingCA">
     <value>Falta el archivo de la autoridad de certificación de sellado de tiempo</value>
@@ -128,25 +116,42 @@
   </data>
   <data xml:space="preserve" name="Usage">
     <value>uso: lyra &lt;comando&gt; [args...]
+       lyra -h | --help [all]
        lyra --version
-       lyra --check
-       lyra --find-tsa-server [HTTPS_URL]
-       lyra --proof --find-tsa-server &lt;comando&gt; [args...]
-       lyra --proof &lt;comando&gt; [args...]
-       lyra --playback SESSION [NEW_DIRECTORY]
-       lyra --redact SESIÓN DIRECTORIO_NUEVO [DESPLAZAMIENTO:LONGITUD ...]
-       lyra --verify SESIÓN | --verify-export DIRECTORIO</value>
+       lyra --playback SESIÓN [DIRECTORIO_NUEVO]
+       lyra --dump SESIÓN [DESPLAZAMIENTO:LONGITUD]
+       lyra --raw SESIÓN [DESPLAZAMIENTO:LONGITUD]
+       lyra --redact SESIÓN DIRECTORIO_NUEVO DESPLAZAMIENTO:LONGITUD:MOTIVO [DESPLAZAMIENTO:LONGITUD[:MOTIVO] ...]
+       lyra --verify DIRECTORIO
+
+Use lyra --help all para ver ejemplos.</value>
+  </data>
+  <data name="HelpExamples" xml:space="preserve">
+    <value>Grabar un comando
+  export LYRA_TSA_URL='https://su-autoridad.example/timestamp'
+  lyra bash
+Sustituya la URL por la de su autoridad. Lyra muestra la ruta de la sesión.
+Al salir del intérprete se finaliza la grabación.
+
+Revisar y censurar de forma interactiva
+  lyra --playback SESIÓN
+Pulse R para seleccionar texto y marcar los límites con la barra espaciadora.
+
+Inspeccionar o extraer bytes
+  lyra --dump SESIÓN 64:16
+  lyra --raw SESIÓN 64:16 &gt; fragmento.bin
+Ambos comandos leen 16 bytes desde el desplazamiento decimal 64 (contando desde cero).
+
+Censurar y verificar
+  lyra --redact SESIÓN EXPORTACIÓN '64:4:Clave de API' 90:8
+  lyra --verify EXPORTACIÓN
+Ambos intervalos usan el motivo «Clave de API». La exportación incluye el motivo.
+También puede usar lyra --verify SESIÓN para comprobar la grabación original.</value>
   </data>
   <data name="BundleReadmeResource" xml:space="preserve">
     <value>bundle-readme-es</value>
   </data>
   <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS debe ser un número entero entre 1 y 60.</value></data>
-  <data name="NoVerifiedTsa" xml:space="preserve"><value>Ninguna autoridad devolvió un sello de tiempo verificable.</value></data>
-  <data name="SelectedTsa" xml:space="preserve"><value>Autoridad seleccionada {0} ({1:F0} ms).</value></data>
-  <data name="TsaFetching" xml:space="preserve"><value>Obteniendo la lista de autoridades de {0}</value></data>
-  <data name="TsaProbing" xml:space="preserve"><value>Probando {0} autoridades en paralelo…</value></data>
-  <data name="TsaVerified" xml:space="preserve"><value>Verificado {0} ({1:F0} ms)</value></data>
-  <data name="TsaFailed" xml:space="preserve"><value>Sin respuesta verificable de {0}</value></data>
   <data name="SignedExport" xml:space="preserve"><value>Exportación censurada y sellada en {0}</value></data>
   <data name="BadTimestamp" xml:space="preserve"><value>La respuesta carece de una fecha de sellado.</value></data>
   <data name="VerifiedTimestamp" xml:space="preserve"><value>Sello de tiempo de {0}: {1}</value></data>

@@ -105,7 +105,7 @@ internal sealed class Proof : IDisposable
         output.Dispose();
         salts.Dispose();
         string privateDirectory = Evidence.PrivateDirectory(directory);
-        Session.Seal(privateDirectory, proof: true);
+        Session.Seal(privateDirectory);
         Timestamp.Sign(Path.Combine(privateDirectory, Evidence.PrivateManifest));
         Timestamp.SaveCertificates(Path.Combine(privateDirectory, Evidence.PrivateManifest + Evidence.ReceiptExtension),
             Path.Combine(privateDirectory, Evidence.TsaCertificates));

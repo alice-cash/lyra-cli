@@ -1,6 +1,7 @@
 """Exercise interval timestamps, idle ticks, the final flush and cross-checkpoint redaction."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +17,10 @@ with tempfile.TemporaryDirectory() as tmp:
     env.update(HOME=tmp, PATH=f"{tmp}:{env['PATH']}", LYRA_LANGUAGE="en", GATE_SUFFIX="unused",
                TEST_TSA=str(root / "tsa.cnf"), LYRA_TSA_CA=str(root / "ca.pem"),
                LYRA_TSA_URL="http://test.invalid", LYRA_CHECKPOINT_SECONDS="1")
+    env["XDG_CONFIG_HOME"] = str(root / "config")
+    settings = root / "config/lyra/tsa-server"
+    settings.parent.mkdir(parents=True)
+    settings.write_text("invalid-endpoint\n")
     release = root / "continue"
     secret = "LYRA_TEST_SECRET_7348"
     prefix = b"x" * 8192 + b"before:"
@@ -31,7 +36,7 @@ for _ in range(1000):
     time.sleep(.01)
 os.write(1, secret[1:] + b':after')
 """
-    with subprocess.Popen([CLI, "--prove", sys.executable, "-c", command, release, secret],
+    with subprocess.Popen([CLI, sys.executable, "-c", command, release, secret],
                           env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                           stderr=subprocess.PIPE, text=True) as proc:
         session = Path(proc.stderr.readline().strip().split("[lyra] session ", 1)[1])
@@ -52,8 +57,13 @@ os.write(1, secret[1:] + b':after')
     assert len(list(proof.glob("block-*.tsr"))) == 2
     export = root / "export"
     offset = original.index(secret.encode())
-    subprocess.run([CLI, "--redact", session, export, f"{offset}:{len(secret)}"],
+    subprocess.run([CLI, "--redact", session, export, f"{offset}:{len(secret)}:test credential"],
                    env=env, check=True, capture_output=True)
+    result = subprocess.run([CLI, "--raw", session], env=env, check=True, capture_output=True)
+    assert result.stdout == original
+    result = subprocess.run([CLI, "--raw", session, f"{offset}:{len(secret)}"], env=env, check=True, capture_output=True)
+    assert result.stdout == secret.encode()
+
     public = export / "public"
     expected = prefix + b"*" * len(secret) + suffix
     assert (public / "output.bin").read_bytes() == expected
@@ -69,14 +79,22 @@ os.write(1, secret[1:] + b':after')
     subprocess.run([sys.executable, "-I", export / "public/verify.py", export, "--ca", root / "ca.pem"],
                    env=env, check=True, capture_output=True)
 
+    for target, message in ((session, "Verified session evidence"), (session / "public", "Verified session evidence"),
+                            (export, "Verified redacted export"), (public, "Verified redacted export")):
+        result = subprocess.run([CLI, "--verify", target], env=env, check=True, capture_output=True, text=True)
+        assert message in result.stdout
+
+    altered_export = root / "altered-export"
+    shutil.copytree(export, altered_export)
+    public = altered_export / "public"
     output = public / "output.bin"
     content = output.read_bytes()
     for offset in (62, len(content) - 1):
         altered = bytearray(content)
         altered[offset] ^= 32
         output.write_bytes(altered)
-        for verifier in ([CLI, "--verify-export", export],
-                         [sys.executable, "-I", public / "verify.py", export, "--ca", root / "ca.pem"]):
+        for verifier in ([CLI, "--verify", altered_export],
+                         [sys.executable, "-I", public / "verify.py", altered_export, "--ca", root / "ca.pem"]):
             result = subprocess.run(verifier, env=env, capture_output=True, text=True, timeout=15)
             assert result.returncode == 1 and f"offset {offset} (zero-based)" in result.stderr, result.stderr
 

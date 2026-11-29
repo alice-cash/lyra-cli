@@ -7,7 +7,10 @@ Lyra runs a local command in a Linux pseudo-terminal. Running bash records the s
 Extract the Linux release archive and add the extracted directory to your
 `PATH`. If you build from source, run `dotnet build -c Release` and add the
 repository’s `bin/Release/net8.0` directory to `PATH`. Check the executable
-with `lyra --version`.
+with `lyra --version`. Before recording, Lyra checks that it can execute
+`sha512sum`, `openssl`, `curl`, `script`, and `setsid` from your `PATH`.
+
+Run `lyra -h` or `lyra --help` for the command list. Add `all` for worked examples.
 
 ## Record with timestamps
 
@@ -23,11 +26,11 @@ Substitute your endpoint and certificate path, then run:
 ```sh
 export LYRA_TSA_URL='https://your-authority.example/timestamp'
 export LYRA_TSA_CA='/path/to/trusted-tsa-ca.pem'
-lyra --proof bash
-# Or use --proof ssh user@host
+lyra bash
+# Or run lyra ssh user@host
 ```
 
-Lyra prints the private session directory. Exit the recorded command to finalize it. With LYRA_TSA_URL set, a plain command uses the same proof mode. Without the endpoint, a plain command creates the original local recording. Explicit --proof requires the authority configuration.
+Lyra prints the private session directory. Exit the recorded command to finalize it. Every recording requires a timestamp authority. Lyra uses `LYRA_TSA_URL` first, then reads a single endpoint URL from `$XDG_CONFIG_HOME/lyra/tsa-server` (default `~/.config/lyra/tsa-server`). If neither is set, Lyra reports an error before starting the command. Set `LYRA_TSA_CA` to override the system CA bundle.
 
 ## Keep an encrypted output archive
 
@@ -42,7 +45,7 @@ Transfer the public certificate to the recorder. Set these variables alongside t
 ```sh
 export LYRA_ARCHIVE_PUBLIC_KEY=/path/to/lyra-recipient.asc
 export LYRA_ARCHIVE_DIR=/secondary-volume/lyra
-lyra --proof ssh user@host
+lyra ssh user@host
 ```
 
 GnuPG encrypts the live PTY output stream. The archive directory receives ciphertext at `<session-id>/output.gpg.partial` and Lyra renames it to `output.gpg` when encryption finishes successfully. Keep the private key on the recovery machine. The private working session under log_dir still holds plaintext for selecting and verifying redactions. Choose the export directory as the directory to hand over.
@@ -51,15 +54,21 @@ On the recovery machine, decrypt with `gpg --output recovered.bin --decrypt /pat
 
 ## Redact and verify
 
-Use the private output.bin to select ranges. For example, inspect offsets locally with `hexdump -C /path/to/session/private/output.bin`. Offsets count raw bytes from zero, including carriage returns, escape sequences and each byte of a multibyte character. A terminal may print the same text more than once, including during interactive editing.
+Use `lyra --verify DIRECTORY` for either a session or an export. Lyra detects the evidence layout automatically.
+
+Run `lyra --dump SESSION` to inspect the recorded output. Each row starts with its absolute decimal byte offset. The middle has one cell per byte, grouped in eights. Visible ASCII characters appear literally. Spaces (`20`), control bytes, and non-ASCII bytes appear as two hexadecimal digits. The right column shows the ASCII preview.
+
+For example, in a row starting at 64, text beginning in the third cell starts at byte 66. Use `lyra --dump SESSION 66:4` to check those four bytes, then use `66:4:username` as the first argument after the export directory. For scripts, `lyra --raw SESSION 66:4 > excerpt.bin` writes those exact bytes to standard output. Omit the range from either command to read the whole transcript.
+
+Offsets count raw bytes from zero, including carriage returns, escape sequences and each byte of a multibyte character. A terminal may print the same text more than once, including during interactive editing.
 
 ```sh
 lyra --verify /path/to/session
-lyra --redact /path/to/session /path/to/new-export 4093:6 9200:11
-lyra --verify-export /path/to/new-export
+lyra --redact /path/to/session /path/to/new-export '4093:6:Access token' 9200:11
+lyra --verify /path/to/new-export
 ```
 
-Each argument is a decimal offset and byte count. The example hides six bytes starting at offset 4093 and eleven bytes later in the stream. The new directory contains public/output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Omit the byte ranges to create a full disclosure. Share only the export directory. A recipient needs their own trusted CA bundle via LYRA_TSA_CA and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
+The first range requires a reason. Each later range inherits the most recent reason in command-line order, even if the offsets are out of order. In the example, both ranges use “Access token”. Quote arguments containing spaces. A reason can contain colons, and its text is visible to export recipients. Lyra records each range and its effective reason in `public/redaction.json` and timestamps the export manifest using the configured TSA. The new directory contains public/output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Share only the export directory. A recipient needs their own trusted CA bundle via LYRA_TSA_CA and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
 
 ## What verification establishes
 
@@ -84,29 +93,14 @@ Wait for Lyra to exit before copying the session. A handled signal yields exit s
 Lyra uses your locale for CLI messages. English is the fallback. Spanish regional locales such as es-MX use the Spanish translation. Set LYRA_LANGUAGE for a single invocation to change Lyra's messages without changing the locale of the recorded program:
 
 ```sh
-LYRA_LANGUAGE=es lyra --check
+LYRA_LANGUAGE=es lyra bash
 ```
 
 New proof sessions include the README in the recording language. Later exports preserve the signed README, and the standalone verifier uses the recipient's language for its own messages. Command names, byte offsets and proof formats are shared across languages.
 
 The C# message catalogs are in Localization/Messages.resx and Localization/Messages.es.resx. To add a language, copy the English catalog to Messages.<culture>.resx, translate the values and preserve numbered placeholders such as {0}. The standalone verifier carries its own message catalog so it can run independently.
 
-## Find a timestamp authority
-
-Lyra uses the system CA bundle by default. Set `LYRA_TSA_CA` to use a PEM bundle of independently trusted timestamping roots, then run `lyra --find-tsa-server`. Lyra fetches the ai.moda server list and sends an RFC 3161 POST containing a random test imprint to each distinct HTTP or HTTPS TSA endpoint. It selects the fastest response that verifies against the request and the configured roots.
-
-Pass an alternate HTTPS list URL after the flag or set `LYRA_TSA_SERVERS_URL`. Custom lists use the same JSON array of objects with a `url` property. Lyra saves the winner in `$XDG_CONFIG_HOME/lyra/tsa-server`, defaulting to `~/.config/lyra/tsa-server`. Subsequent `--proof` runs use that endpoint unless `LYRA_TSA_URL` is set.
-
-A completed session includes `private/tsa-certificates.pem`, extracted from the verified private manifest receipt. Each timestamp receipt also retains its embedded certificates. Continue using the independently trusted roots to verify receipts.
-
-To discover an authority and record in one invocation, run
-`lyra --proof --find-tsa-server bash`. This selects the endpoint for this
-session and saves a copy of the CA bundle used for verification under
-`private/tsa-ca.pem`. The recorder uses that copy for its timestamp requests.
-When verifying evidence received from someone else, obtain the trusted CA bundle
-independently.
-
-The earlier `--prove` spelling is also accepted.
+## Session files
 
 Each local session stores original output, playback, salts, command details and the private manifest in `private/`. The signed index, timing and verification tools live in `public/`, with checkpoint statements and receipts in `public/blocks/`. Use the redaction command to create the shareable export. Exports contain only public/, with checkpoint files in public/blocks/, the verifier and playback directly in public/, and a copy of the CA bundle and final receipt certificates.
 
@@ -129,7 +123,7 @@ out of it.
 
 Lyra saves the stated reason, byte ranges, and the recorder’s UTC export date in `redaction.json` and timestamps
 `redaction.sha512`, which covers the complete export. The original session stays
-in place. Use `lyra --verify-export NEW_DIRECTORY` to check the export and its
+in place. Use `lyra --verify NEW_DIRECTORY` to check the export and its
 redaction timestamp.
 
 The original checkpoint receipts establish when the original byte commitments existed. Verification checks every byte position against those commitments. It checks visible byte values directly and uses the original leaf commitments for hidden byte values. The redaction receipt separately timestamps the export and its stated reason. The date written by Lyra comes from the recorder clock.

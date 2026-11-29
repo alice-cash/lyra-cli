@@ -4,7 +4,7 @@ using System.Text;
 
 internal static class Disclosure
 {
-    private sealed record Range(long Start, long End);
+    private sealed record Range(long Start, long End, string Reason);
 
     private static void Require(bool condition, string message)
     {
@@ -204,21 +204,29 @@ internal static class Disclosure
 
     public static void Export(string directory, string destination, string[] specs, string? reason = null)
     {
+        if (specs.Length == 0) throw new ArgumentException(Messages.ExpectedExport);
+        Timestamp.CheckConfiguration();
         Verify(directory, false);
         string data = Evidence.PrivateDirectory(directory);
         string proof = Evidence.PublicDirectory(directory);
         using var original = File.OpenRead(Path.Combine(data, Evidence.Output));
         using var salts = File.OpenRead(Path.Combine(data, Evidence.Salts));
-        var ranges = new List<Range>();
+        var selections = new List<Range>();
         foreach (string spec in specs)
         {
-            var parts = spec.Split(':');
-            if (parts.Length != 2 || !long.TryParse(parts[0], out long start) || !long.TryParse(parts[1], out long size)
-                || start < 0 || size <= 0 || start > original.Length - size)
-                throw new ArgumentException(Messages.Range(spec));
-            ranges.Add(new(start, start + size));
+            int first = spec.IndexOf(':');
+            int second = spec.IndexOf(':', first + 1);
+            string range = spec;
+            if (second >= 0)
+            {
+                range = spec[..second];
+                reason = spec[(second + 1)..];
+            }
+            if (string.IsNullOrWhiteSpace(reason)) throw new ArgumentException(Messages.ExpectedExport);
+            var (start, size) = Transcript.ParseRange(range, original.Length);
+            selections.Add(new(start, start + size, reason));
         }
-        ranges.Sort((a, b) => a.Start.CompareTo(b.Start));
+        var ranges = selections.OrderBy(range => range.Start).ToList();
         destination = Path.GetFullPath(destination);
         string parent = Path.GetDirectoryName(destination) ?? throw new ArgumentException(Messages.ChooseExport);
         if (Directory.Exists(destination) || File.Exists(destination)) throw new IOException(Messages.ExistingExport);
@@ -278,13 +286,11 @@ internal static class Disclosure
             Timestamp.CopyTrust(target);
             Timestamp.SaveCertificates(Path.Combine(target, Evidence.FinalManifest + Evidence.ReceiptExtension),
                 Path.Combine(target, Evidence.TsaCertificates));
-            if (reason != null)
-            {
-                Session.Write(target, Evidence.RedactionReason,
-                    System.Text.Json.JsonSerializer.Serialize(new { reason, ranges = specs, redactedAtUtc = DateTime.UtcNow }) + "\n");
-                Session.Write(target, Evidence.RedactionManifest, RedactionManifest(target));
-                Timestamp.Sign(Path.Combine(target, Evidence.RedactionManifest));
-            }
+            var redactions = selections.Select(range => new { offset = range.Start, length = range.End - range.Start, reason = range.Reason });
+            Session.Write(target, Evidence.RedactionReason,
+                System.Text.Json.JsonSerializer.Serialize(new { redactions, redactedAtUtc = DateTime.UtcNow }) + "\n");
+            Session.Write(target, Evidence.RedactionManifest, RedactionManifest(target));
+            Timestamp.Sign(Path.Combine(target, Evidence.RedactionManifest));
             Verify(stage, true);
             Directory.Move(stage, destination);
         }

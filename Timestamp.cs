@@ -1,18 +1,27 @@
 using System.Diagnostics;
-using System.Globalization;
 
 internal static class Timestamp
 {
-    internal static string? SessionEndpoint { get; set; }
-    private static string? sessionTrust;
+    private static string Settings => Path.Combine(
+        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } config ? config :
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"),
+        "lyra", "tsa-server");
 
-    internal static string? ConfiguredEndpoint => SessionEndpoint ?? Environment.GetEnvironmentVariable("LYRA_TSA_URL")
-        ?? TsaDiscovery.SavedEndpoint();
+    private static string? authority;
+    public static string Authority => authority ??= ReadAuthority();
 
-    public static string Authority => ConfiguredEndpoint ?? throw new ArgumentException(Messages.AuthorityConfig);
+    private static string ReadAuthority()
+    {
+        string? endpoint = Environment.GetEnvironmentVariable("LYRA_TSA_URL")?.Trim();
+        if (!string.IsNullOrEmpty(endpoint)) return endpoint;
 
-    private static string Trust => sessionTrust ?? Environment.GetEnvironmentVariable("LYRA_TSA_CA")
-        ?? SystemTrust();
+        string settings = Settings;
+        endpoint = File.Exists(settings) ? File.ReadAllText(settings).Trim() : null;
+        if (string.IsNullOrEmpty(endpoint)) throw new ArgumentException(Messages.AuthorityConfig(settings));
+        return endpoint;
+    }
+
+    private static string Trust => Environment.GetEnvironmentVariable("LYRA_TSA_CA") ?? SystemTrust();
 
     private static string SystemTrust()
     {
@@ -33,12 +42,6 @@ internal static class Timestamp
     internal static bool IsEndpoint(string? endpoint) =>
         Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
         && uri.Host.Length > 0 && uri.UserInfo.Length == 0;
-
-    internal static void SaveTrust(string directory)
-    {
-        CopyTrust(directory);
-        sessionTrust = Path.GetFullPath(Path.Combine(directory, Evidence.TsaTrust));
-    }
 
     internal static void CopyTrust(string directory)
     {
@@ -78,19 +81,12 @@ internal static class Timestamp
         string query = path + ".tsq";
         string response = path + ".pending";
         Run(true, "openssl", "ts", "-query", "-data", path, "-sha256", "-cert", "-out", query);
-        Request(query, response, Authority, "30").GetAwaiter().GetResult();
+        Run(true, "curl", "-q", "--silent", "--show-error", "--fail", "--max-time", "30",
+            "--request", "POST", "--proto", "=http,https", "--header", "Content-Type: application/timestamp-query",
+            "--data-binary", "@" + query, "--output", response, "--url", Authority);
+        Run(true, "openssl", "ts", "-verify", "-queryfile", query, "-in", response, "-CAfile", Trust);
         File.Move(response, path + Evidence.ReceiptExtension);
         File.Delete(query);
-    }
-
-    internal static async Task<double> Request(string query, string response, string endpoint, string timeout, bool measure = false)
-    {
-        string elapsed = await RunAsync(true, "curl", "-q", "--silent", "--show-error", "--fail", "--max-time", timeout,
-            "--request", "POST", "--proto", "=http,https", "--header", "Content-Type: application/timestamp-query",
-            "--data-binary", "@" + query, "--write-out", measure ? "%{time_total}" : "",
-            "--output", response, "--url", endpoint);
-        await RunAsync(true, "openssl", "ts", "-verify", "-queryfile", query, "-in", response, "-CAfile", Trust);
-        return measure ? double.Parse(elapsed, CultureInfo.InvariantCulture) * 1000 : 0;
     }
 
     public static void SaveCertificates(string receipt, string destination)
@@ -112,4 +108,10 @@ internal static class Timestamp
 
     public static void Verify(string path) =>
         Run(false, "openssl", "ts", "-verify", "-data", path, "-in", path + Evidence.ReceiptExtension, "-CAfile", Trust);
+}
+
+internal sealed class TemporaryTsaDirectory : IDisposable
+{
+    public string Path { get; } = Directory.CreateTempSubdirectory("lyra-tsa-").FullName;
+    public void Dispose() => Directory.Delete(Path, recursive: true);
 }

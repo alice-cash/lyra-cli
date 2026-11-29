@@ -25,7 +25,6 @@ jobs:
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
             -p:DebugType=embedded -p:Version="${GITHUB_REF_NAME#v}" -o "$RUNNER_TEMP/$package"
           test "$("$RUNNER_TEMP/$package/lyra" --version)" = "lyra ${GITHUB_REF_NAME#v}"
-          "$RUNNER_TEMP/$package/lyra" --check
           cp LICENSE README.md "$RUNNER_TEMP/$package/"
           tar -C "$RUNNER_TEMP" -czf "$package.tar.gz" "$package"
           sha512sum "$package.tar.gz" > "$package.tar.gz.sha512"
