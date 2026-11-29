@@ -2,16 +2,23 @@
 
 Lyra runs a local command in a Linux pseudo-terminal. Running bash records the shell and its children. Running ssh records the local SSH client’s terminal output. The stream includes echoed commands, terminal control bytes, and output from both stdout and stderr. Input typed with echo disabled stays out of the recording unless an application subsequently prints it.
 
+## Run Lyra
+
+Extract the Linux release archive and add the extracted directory to your
+`PATH`. If you build from source, run `dotnet build -c Release` and add the
+repository’s `bin/Release/net8.0` directory to `PATH`. Check the executable
+with `lyra --version`.
+
 ## Record with timestamps
 
 Set the HTTPS endpoint for an RFC 3161 authority you use and the path to its trusted CA certificate or CA bundle. Obtain the trust anchor independently of the session you are verifying. The authority must support SHA-256 imprints and return its signing certificate and any necessary intermediates. Use a service that accepts the expected request volume.
 
-From the repository root, substitute your endpoint and certificate path, then run:
+Substitute your endpoint and certificate path, then run:
 
 ```sh
 export LYRA_TSA_URL='https://your-authority.example/timestamp'
 export LYRA_TSA_CA='/path/to/trusted-tsa-ca.pem'
-dotnet run --project lyra.csproj -- --proof bash
+lyra --proof bash
 # Or use --proof ssh user@host
 ```
 
@@ -30,7 +37,7 @@ Transfer the public certificate to the recorder. Set these variables alongside t
 ```sh
 export LYRA_ARCHIVE_PUBLIC_KEY=/path/to/lyra-recipient.asc
 export LYRA_ARCHIVE_DIR=/secondary-volume/lyra
-dotnet run --project lyra.csproj -- --proof ssh user@host
+lyra --proof ssh user@host
 ```
 
 GnuPG encrypts the live PTY output stream. The archive directory receives ciphertext at `<session-id>/output.gpg.partial` and Lyra renames it to `output.gpg` when encryption finishes successfully. Keep the private key on the recovery machine. The private working session under log_dir still holds plaintext for selecting and verifying redactions. Choose the export directory as the directory to hand over.
@@ -42,9 +49,9 @@ On the recovery machine, decrypt with `gpg --output recovered.bin --decrypt /pat
 Use the private output.bin to select ranges. For example, inspect offsets locally with `hexdump -C /path/to/session/private/output.bin`. Offsets count raw bytes from zero, including carriage returns, escape sequences and each byte of a multibyte character. A terminal may print the same text more than once, including during interactive editing.
 
 ```sh
-dotnet run --project lyra.csproj -- --verify /path/to/session
-dotnet run --project lyra.csproj -- --redact /path/to/session /path/to/new-export 4093:6 9200:11
-dotnet run --project lyra.csproj -- --verify-export /path/to/new-export
+lyra --verify /path/to/session
+lyra --redact /path/to/session /path/to/new-export 4093:6 9200:11
+lyra --verify-export /path/to/new-export
 ```
 
 Each argument is a decimal offset and byte count. The example hides six bytes starting at offset 4093 and eleven bytes later in the stream. The new directory contains public/output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Omit the byte ranges to create a full disclosure. Share only the export directory. A recipient needs their own trusted CA bundle via LYRA_TSA_CA and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
@@ -72,7 +79,7 @@ Wait for Lyra to exit before copying the session. A handled signal yields exit s
 Lyra uses your locale for CLI messages. English is the fallback. Spanish regional locales such as es-MX use the Spanish translation. Set LYRA_LANGUAGE for a single invocation to change Lyra's messages without changing the locale of the recorded program:
 
 ```sh
-LYRA_LANGUAGE=es dotnet run --project lyra.csproj -- --check
+LYRA_LANGUAGE=es lyra --check
 ```
 
 New proof sessions include the README in the recording language. Later exports preserve the signed README, and the standalone verifier uses the recipient's language for its own messages. Command names, byte offsets and proof formats are shared across languages.
@@ -81,14 +88,14 @@ The C# message catalogs are in Localization/Messages.resx and Localization/Messa
 
 ## Find a timestamp authority
 
-Lyra uses the system CA bundle by default. Set `LYRA_TSA_CA` to use a PEM bundle of independently trusted timestamping roots, then run `dotnet run --project lyra.csproj -- --find-tsa-server`. Lyra fetches the ai.moda server list and sends an RFC 3161 POST containing a random test imprint to each distinct HTTPS endpoint. It selects the fastest response that verifies against the request and the configured roots.
+Lyra uses the system CA bundle by default. Set `LYRA_TSA_CA` to use a PEM bundle of independently trusted timestamping roots, then run `lyra --find-tsa-server`. Lyra fetches the ai.moda server list and sends an RFC 3161 POST containing a random test imprint to each distinct HTTPS endpoint. It selects the fastest response that verifies against the request and the configured roots.
 
 Pass an alternate HTTPS list URL after the flag or set `LYRA_TSA_SERVERS_URL`. Custom lists use the same JSON array of objects with a `url` property. Lyra saves the winner in `$XDG_CONFIG_HOME/lyra/tsa-server`, defaulting to `~/.config/lyra/tsa-server`. Subsequent `--proof` runs use that endpoint unless `LYRA_TSA_URL` is set.
 
 A completed session includes `private/tsa-certificates.pem`, extracted from the verified private manifest receipt. Each timestamp receipt also retains its embedded certificates. Continue using the independently trusted roots to verify receipts.
 
 To discover an authority and record in one invocation, run
-`dotnet run -- --proof --find-tsa-server bash`. This selects the endpoint for this
+`lyra --proof --find-tsa-server bash`. This selects the endpoint for this
 session and saves a copy of the CA bundle used for verification under
 `private/tsa-ca.pem`. The recorder uses that copy for its timestamp requests.
 When verifying evidence received from someone else, obtain the trusted CA bundle
