@@ -98,7 +98,16 @@ LYRA_LANGUAGE=es lyra bash
 
 New proof sessions include the README in the recording language. Later exports preserve the signed README, and the standalone verifier uses the recipient's language for its own messages. Command names, byte offsets and proof formats are shared across languages.
 
-The C# message catalogs are in Localization/Messages.resx and Localization/Messages.es.resx. To add a language, copy the English catalog to Messages.<culture>.resx, translate the values and preserve numbered placeholders such as {0}. The standalone verifier carries its own message catalog so it can run independently.
+The C# message catalogs are in Localization/Messages.resx and Localization/Messages.es.resx. To add a language, copy the English catalog to Messages.<culture>.resx, translate the values and preserve numbered placeholders such as {0}.
+
+The standalone verifier uses Python’s `gettext`. Edit translations in `bundle/locale/<language>/LC_MESSAGES/verify.po`. After changing English messages in `bundle/verify.py`, refresh the Spanish catalog with GNU gettext.
+
+```sh
+xgettext --keyword=_ --no-location -o /tmp/lyra-verify.pot bundle/verify.py
+msgmerge --update --backup=none bundle/locale/es/LC_MESSAGES/verify.po /tmp/lyra-verify.pot
+```
+
+After translating, run `python3 bundle/locale/compile.py` from the repository root. It uses `msgfmt` to check format placeholders and embed the compiled catalogs in `verify.py`. Recipients need only Python 3 and OpenSSL.
 
 ## Session files
 

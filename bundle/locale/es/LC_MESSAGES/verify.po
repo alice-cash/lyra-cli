@@ -1,0 +1,133 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Lyra\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Verify a Lyra disclosure with Python 3 and OpenSSL."
+msgstr "Verifica los datos divulgados por Lyra con Python 3 y OpenSSL."
+
+msgid "Timing out of order"
+msgstr "Los tiempos están desordenados"
+
+msgid "Invalid output length"
+msgstr "Longitud de salida no válida"
+
+msgid "Short output"
+msgstr "Faltan bytes de salida"
+
+msgid "Invalid timing event"
+msgstr "Evento de tiempo no válido"
+
+msgid "Timing omits output"
+msgstr "El registro de tiempos omite parte de la salida"
+
+msgid "Playback differs from verified output or timing"
+msgstr "La reproducción difiere de la salida o los tiempos verificados"
+
+msgid "Extra playback data"
+msgstr "La reproducción contiene datos adicionales"
+
+msgid "Index hash mismatch"
+msgstr "El hash del índice no coincide"
+
+msgid "Unknown proof index"
+msgstr "Índice de prueba desconocido"
+
+msgid "README hash mismatch"
+msgstr "El hash de README no coincide"
+
+msgid "Verifier hash mismatch"
+msgstr "El hash del verificador no coincide"
+
+msgid "Timing hash mismatch"
+msgstr "El hash de los tiempos no coincide"
+
+msgid "Encrypted archive hash mismatch"
+msgstr "El hash del archivo cifrado no coincide"
+
+msgid "Invalid checkpoint count"
+msgstr "Número de puntos de control no válido"
+
+msgid "Incomplete disclosure"
+msgstr "Los datos divulgados están incompletos"
+
+msgid "Invalid redaction marker"
+msgstr "Marca de censura no válida"
+
+#, python-brace-format
+msgid "{0} failed for byte offsets [{1}, {2})."
+msgstr "Falló {0} para los desplazamientos de bytes [{1}, {2})."
+
+#, python-brace-format
+msgid "{0}: byte changed at offset {1} (zero-based)."
+msgstr "{0}: byte modificado en el desplazamiento {1} (desde cero)."
+
+#, python-brace-format
+msgid "Export checksum mismatch for {0}"
+msgstr "La suma de verificación no coincide para {0}"
+
+msgid "Merkle checkpoint mismatch"
+msgstr "El punto de control de Merkle no coincide"
+
+msgid "Invalid chain ending"
+msgstr "Final de cadena no válido"
+
+msgid "Supply --ca or set LYRA_TSA_CA to a trusted CA bundle."
+msgstr "Indique --ca o configure LYRA_TSA_CA con un conjunto de certificados de confianza."
+
+#, python-brace-format
+msgid "Verification failed: {0}"
+msgstr "Falló la verificación: {0}"
+
+msgid "Redacted ranges (byte offset:length)"
+msgstr "Intervalos censurados (desplazamiento:longitud en bytes)"
+
+msgid "Stated redaction reason"
+msgstr "Motivo declarado de la censura"
+
+msgid "Redaction date (UTC, recorder clock)"
+msgstr "Fecha de censura (UTC, reloj de la grabadora)"
+
+#, python-brace-format
+msgid "TSA time for {0}: {1}"
+msgstr "Sello de tiempo de {0}: {1}"
+
+msgid "Timestamp response has no signing time."
+msgstr "La respuesta carece de una fecha de sellado."
+
+msgid "Verified timestamp chain, byte disclosures and playback."
+msgstr "Se han verificado la cadena de sellos de tiempo, los bytes divulgados y la reproducción."
+
+#, python-brace-format
+msgid "Invalid redaction marker (offset {0})"
+msgstr "Marca de censura no válida (desplazamiento {0})"
+
+msgid "usage: "
+msgstr "uso: "
+
+msgid "positional arguments"
+msgstr "argumentos posicionales"
+
+msgid "directory"
+msgstr "directorio"
+
+msgid "Session or export directory (defaults to this script's directory)."
+msgstr "Directorio de la sesión o de la exportación (por defecto, el de este script)."
+
+msgid "options"
+msgstr "opciones"
+
+msgid "Show this help message and exit."
+msgstr "Muestra esta ayuda y termina."
+
+msgid "FILE"
+msgstr "ARCHIVO"
+
+msgid "Trusted CA bundle for verifying timestamps."
+msgstr "Conjunto de certificados de confianza para verificar los sellos de tiempo."
+
+msgid "Also verify the checksum of this encrypted archive."
+msgstr "Verifica también la suma de comprobación de este archivo cifrado."

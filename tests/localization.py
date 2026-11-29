@@ -84,6 +84,21 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (session / "private/exit.txt").read_text().startswith("exit code 0 after ")
     assert "," not in (session / "private/exit.txt").read_text()
     run(sys.executable, "-I", session / "public/verify.py", language="en")
+    verifier = session / "public/verify.py"
+    spanish = run(sys.executable, "-I", verifier, "--help", language="es-MX")
+    assert not spanish.stderr and spanish.stdout.startswith("uso: ")
+    lang_only = {k: v for k, v in env.items()
+                 if k not in ("LYRA_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANGUAGE")}
+    lang_only["LANG"] = "es_ES.UTF-8"
+    from_system = subprocess.run([sys.executable, "-I", verifier, "--help"], env=lang_only,
+                                 capture_output=True, text=True, check=True, timeout=20)
+    assert from_system.stdout == spanish.stdout and not from_system.stderr
+    for phrase in ("argumentos posicionales:", "opciones:", "directorio", "Muestra esta ayuda",
+                   "--ca ARCHIVO", "--archive ARCHIVO", "certificados de confianza", "archivo cifrado"):
+        assert phrase in " ".join(spanish.stdout.split()), spanish.stdout
+    english = run(sys.executable, "-I", verifier, "-h", language="en").stdout
+    assert english.startswith("usage: ") and "Show this help message" in english
+    assert run(sys.executable, "-I", verifier, "--help", language="fr").stdout == english
     export = root / "export"
     for specs in ([], ["1:2"], ["1:2:   "], ["0:1:A", "1:1:"]):
         run(CLI, "--redact", session, export, *specs, code=1)

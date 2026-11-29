@@ -12,57 +12,18 @@
 # time. Terminal output can be fabricated, and the proof carries no independent
 # assertion about who operated the terminal or whether the displayed actions occurred.
 import argparse
+import base64
 import codecs
+import gettext
 import hashlib
 import hmac
+import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-
-
-# Keep the verifier self-contained so recipients can run it offline.
-MESSAGES = {
-    "Description": ("Verify a Lyra disclosure with Python 3 and OpenSSL, or derive its playback.", "Verifica los datos divulgados por Lyra con Python 3 y OpenSSL o genera su reproducción."),
-    "TimingOrder": ("Timing out of order", "Los tiempos están desordenados"),
-    "OutputLength": ("Invalid output length", "Longitud de salida no válida"),
-    "ShortOutput": ("Short output", "Faltan bytes de salida"),
-    "TimingEvent": ("Invalid timing event", "Evento de tiempo no válido"),
-    "MissingOutput": ("Timing omits output", "El registro de tiempos omite parte de la salida"),
-    "PlaybackMismatch": ("Playback differs from verified output or timing", "La reproducción difiere de la salida o los tiempos verificados"),
-    "ExtraPlayback": ("Extra playback data", "La reproducción contiene datos adicionales"),
-    "IndexHash": ("Index hash mismatch", "El hash del índice no coincide"),
-    "UnknownIndex": ("Unknown proof index", "Índice de prueba desconocido"),
-    "ReadmeHash": ("README hash mismatch", "El hash de README no coincide"),
-    "VerifierHash": ("Verifier hash mismatch", "El hash del verificador no coincide"),
-    "TimingHash": ("Timing hash mismatch", "El hash de los tiempos no coincide"),
-    "ArchiveHash": ("Encrypted archive hash mismatch", "El hash del archivo cifrado no coincide"),
-    "BlockCount": ("Invalid checkpoint count", "Número de puntos de control no válido"),
-    "Incomplete": ("Incomplete disclosure", "Los datos divulgados están incompletos"),
-    "Marker": ("Invalid redaction marker", "Marca de censura no válida"),
-    "CheckpointRange": ("{0} failed for byte offsets [{1}, {2}).", "Falló {0} para los desplazamientos de bytes [{1}, {2})."),
-    "ChangedByte": ("{0}: byte changed at offset {1} (zero-based).", "{0}: byte modificado en el desplazamiento {1} (desde cero)."),
-    "FileMismatch": ("Export checksum mismatch for {0}", "La suma de verificación no coincide para {0}"),
-    "RootMismatch": ("Merkle checkpoint mismatch", "El punto de control de Merkle no coincide"),
-    "Ending": ("Invalid chain ending", "Final de cadena no válido"),
-    "MissingCA": ("Supply --ca or set LYRA_TSA_CA to a trusted CA bundle.", "Indique --ca o configure LYRA_TSA_CA con un conjunto de certificados de confianza."),
-    "Failure": ("Verification failed: {0}", "Falló la verificación: {0}"),
-    "RedactionRanges": ("Redacted ranges (byte offset:length)", "Intervalos censurados (desplazamiento:longitud en bytes)"),
-    "RedactionReason": ("Stated redaction reason", "Motivo declarado de la censura"),
-    "RedactionDate": ("Redaction date (UTC, recorder clock)", "Fecha de censura (UTC, reloj de la grabadora)"),
-    "VerifiedTimestamp": ("TSA time for {0}: {1}", "Sello de tiempo de {0}: {1}"),
-    "BadTimestamp": ("Timestamp response has no signing time.", "La respuesta carece de una fecha de sellado."),
-    "Success": ("Verified timestamp chain, byte disclosures and playback.", "Se han verificado la cadena de sellos de tiempo, los bytes divulgados y la reproducción."),
-}
-
-locale_name = next((os.environ[key] for key in ("LYRA_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
-                    if os.environ.get(key)), "en")
-language = locale_name.lower().replace("_", "-").split(".")[0].split("-")[0]
-
-
-def text(key):
-    return MESSAGES[key][1 if language == "es" else 0]
+import zlib
 
 
 def require(condition, message):
@@ -91,7 +52,7 @@ def timestamp(path, ca, times):
                            check=True, capture_output=True, text=True)
     prefix = "Time stamp:"
     value = next((line[len(prefix):].strip() for line in reply.stdout.splitlines() if line.startswith(prefix)), "")
-    require(value, text("BadTimestamp"))
+    require(value, _("Timestamp response has no signing time."))
     times.append((path.name, value))
 
 
@@ -109,13 +70,13 @@ def playback(directory):
             for line in timing:
                 ms, kind, *args = line.split()
                 moment = int(ms)
-                require(moment >= elapsed, text("TimingOrder"))
+                require(moment >= elapsed, _("Timing out of order"))
                 elapsed = moment
                 if kind == "o" and len(args) == 1:
                     count = int(args[0])
-                    require(0 < count <= 4096, text("OutputLength"))
+                    require(0 < count <= 4096, _("Invalid output length"))
                     part = stream.read(count)
-                    require(len(part) == count, text("ShortOutput"))
+                    require(len(part) == count, _("Short output"))
                     value = decoder.decode(part)
                     if value:
                         yield [elapsed / 1000, "o", value]
@@ -123,8 +84,8 @@ def playback(directory):
                     width, height = map(int, args)
                     yield [elapsed / 1000, "r", f"{width}x{height}"]
                 else:
-                    raise ValueError(text("TimingEvent"))
-            require(not stream.read(1), text("MissingOutput"))
+                    raise ValueError(_("Invalid timing event"))
+            require(not stream.read(1), _("Timing omits output"))
         tail = decoder.decode(b"", final=True)
         if tail:
             yield [elapsed / 1000, "o", tail]
@@ -140,9 +101,9 @@ def cast(directory, create):
             if create:
                 file.write(line)
             else:
-                require(file.read(len(line)) == line, text("PlaybackMismatch"))
+                require(file.read(len(line)) == line, _("Playback differs from verified output or timing"))
         if not create:
-            require(not file.read(1), text("ExtraPlayback"))
+            require(not file.read(1), _("Extra playback data"))
 
 
 # The prefix bytes distinguish internal nodes from leaves. Child order matters.
@@ -177,12 +138,12 @@ def seed_tree(data, witness, start, seed=None, openings=None):
         if tag == b"\x00":
             for index, value in enumerate(data):
                 if value != 42:
-                    raise ValueError(f"{text('Marker')} (offset {start + index})")
+                    raise ValueError(_("Invalid redaction marker (offset {0})").format(start + index))
             return read_seed(witness), len(data), None, None
         if tag == b"\x01":
             seed = read_seed(witness)
         else:
-            require(tag == b"\x02" and len(data) > 1, text("Marker"))
+            require(tag == b"\x02" and len(data) > 1, _("Invalid redaction marker"))
     if len(data) == 1:
         if openings is not None:
             openings[start] = (data[0], seed)
@@ -199,7 +160,7 @@ def seed_tree(data, witness, start, seed=None, openings=None):
 # indicates an incomplete record.
 def read_seed(witness):
     value = witness.read(32)
-    require(len(value) == 32, text("Incomplete"))
+    require(len(value) == 32, _("Incomplete disclosure"))
     return value
 
 
@@ -208,7 +169,7 @@ def read_seed(witness):
 def read_compact_block(data, witness, count, private):
     start = data.tell()
     payload = data.read(count)
-    require(len(payload) == count, text("Incomplete"))
+    require(len(payload) == count, _("Incomplete disclosure"))
     return seed_tree(payload, witness, start, read_seed(witness) if private else None)[0]
 
 
@@ -272,20 +233,20 @@ def verify(directory, ca, archive, times, failures):
     # Authenticate the manifest first, then require its exact checksum entry
     # for the index. This binds the format and expected chain before reading it.
     timestamp(manifest, ca, times)
-    require(manifest.read_bytes() == f"{digest(index)}  index\n".encode(), text("IndexHash"))
+    require(manifest.read_bytes() == f"{digest(index)}  index\n".encode(), _("Index hash mismatch"))
     fields = index.read_text("ascii").splitlines()
-    require(len(fields) == 10 and fields[0] == "lyra-final-v4", text("UnknownIndex"))
+    require(len(fields) == 10 and fields[0] == "lyra-final-v4", _("Unknown proof index"))
     # The index also commits to timing and the original documentation and
     # verifier. Newer exports keep the original copies under signed-tools/.
     # Those files are hashed as data even when a different verifier is running.
     tools = directory / "signed-tools" if flat and not private else directory
-    require(digest(tools / "README.md") == fields[8], text("ReadmeHash"))
-    require(digest(tools / "verify.py") == fields[9], text("VerifierHash"))
-    require(digest(proof / "timing") == fields[6], text("TimingHash"))
+    require(digest(tools / "README.md") == fields[8], _("README hash mismatch"))
+    require(digest(tools / "verify.py") == fields[9], _("Verifier hash mismatch"))
+    require(digest(proof / "timing") == fields[6], _("Timing hash mismatch"))
     if archive:
-        require(digest(archive) == fields[7], text("ArchiveHash"))
+        require(digest(archive) == fields[7], _("Encrypted archive hash mismatch"))
     blocks, total = map(int, fields[2:4])
-    require(0 <= blocks <= total, text("BlockCount"))
+    require(0 <= blocks <= total, _("Invalid checkpoint count"))
     # The first statement has an all-zero predecessor. Each later statement
     # includes the SHA-512 hash of the previous complete receipt.
     previous = "0" * 128
@@ -296,9 +257,9 @@ def verify(directory, ca, archive, times, failures):
             start = data.tell()
             witness_start = witness.tell()
             statement = block.read_text("ascii").splitlines()
-            require(len(statement) == 6, text("Ending"))
+            require(len(statement) == 6, _("Invalid chain ending"))
             end = int(statement[3])
-            require(data.tell() < end <= total, text("Ending"))
+            require(data.tell() < end <= total, _("Invalid chain ending"))
             # Sign SHA-256 over the ordered concatenation of raw block roots.
             # The signed end offset determines the final block's length.
             roots = hashlib.sha256()
@@ -310,7 +271,7 @@ def verify(directory, ca, archive, times, failures):
             timestamp(block, ca, times)
             actual = block.read_bytes()
             if actual != expected.encode():
-                message = text("CheckpointRange").format(block.name, start, end)
+                message = _("{0} failed for byte offsets [{1}, {2}).").format(block.name, start, end)
                 if not private and actual.splitlines()[:-1] == expected.encode().splitlines()[:-1]:
                     witness_end = witness.tell()
                     location = locate_bit_flip(data, witness, start, end, actual.splitlines()[-1].decode("ascii"),
@@ -318,12 +279,12 @@ def verify(directory, ca, archive, times, failures):
                     data.seek(end)
                     witness.seek(witness_end)
                     if location:
-                        message = text("ChangedByte").format(block.name, location[0])
+                        message = _("{0}: byte changed at offset {1} (zero-based).").format(block.name, location[0])
                 failures.append(message)
             previous = digest(Path(str(block) + ".tsr"))
         # The index fixes the total length and chain tip. Exhaust both streams
         # to reject trailing output or excess witness records.
-        require(data.tell() == total and not data.read(1) and not witness.read(1) and previous == fields[4], text("Ending"))
+        require(data.tell() == total and not data.read(1) and not witness.read(1) and previous == fields[4], _("Invalid chain ending"))
     # The private manifest hashes the original artifacts. The public index
     # commits to that manifest through a secret salt, allowing public exports
     # to avoid disclosing a raw checksum of the unredacted transcript.
@@ -331,11 +292,11 @@ def verify(directory, ca, archive, times, failures):
         manifest = data_directory / "end-of-session.sha512"
         salt = (data_directory / "archive.salt").read_bytes()
         require(len(salt) == 32 and hashlib.sha512(salt + manifest.read_bytes()).hexdigest().upper() == fields[5],
-                text("IndexHash"))
+                _("Index hash mismatch"))
         timestamp(manifest, ca, times)
         names = ("command.txt", "exit.txt", "output.bin", "salts.bin", "session.cast")
         expected = "".join(f"{digest(data_directory / name)}  {name}\n" for name in names)
-        require(manifest.read_bytes() == expected.encode(), text("RootMismatch"))
+        require(manifest.read_bytes() == expected.encode(), _("Merkle checkpoint mismatch"))
     else:
         try:
             cast(directory, False)
@@ -351,16 +312,16 @@ def verify(directory, ca, archive, times, failures):
             timestamp(redaction, ca, times)
             names = sorted(path.relative_to(directory).as_posix() for path in directory.rglob("*")
                            if path.is_file() and path not in (redaction, receipt))
-            require(all(not any(c in name for c in "\\\r\n") for name in names), text("IndexHash"))
+            require(all(not any(c in name for c in "\\\r\n") for name in names), _("Index hash mismatch"))
             expected = "".join(f"{digest(directory / name)}  {name}\n" for name in names)
             signed = redaction.read_bytes()
             if signed != expected.encode():
                 current = set(expected.encode().splitlines())
                 differences = [line[130:].decode("utf-8", errors="replace") for line in signed.splitlines()
                                if line not in current]
-                failures.extend(text("FileMismatch").format(json.dumps(name)) for name in differences)
+                failures.extend(_("Export checksum mismatch for {0}").format(json.dumps(name)) for name in differences)
                 if not differences:
-                    failures.append(text("IndexHash"))
+                    failures.append(_("Index hash mismatch"))
             metadata = directory / "redaction.json"
             if metadata.is_file() and f"{digest(metadata)}  redaction.json".encode() in signed.splitlines():
                 return json.loads(metadata.read_text(encoding="utf-8"))
@@ -380,14 +341,77 @@ def default_ca():
     return None
 
 
+# Generated by bundle/locale/compile.py from the gettext catalogs.
+CATALOGS = {
+    "es": (
+        b"eNqNVk1sJEcVroRdez3rNZCE35CkCIG1hWeyyyJYOQrIeG1hsNnF410p4hDK3TUzte6paqqqxzu7WhKuSBwiFAkk"
+        b"LuHAj/iRUMSBICQkHziBEEIcOCBBDogDRy5w4XtV1TM9wyJlNOOvu+rVe9/7Lf/lkTOvMnzW8PsAfvlDjD0H/PHD"
+        b"LHy+9TbGrgC/DXwK+FsgB/4T+Chw5Qxj+LKn8eddwItn4vrzwMeAXwS+F9hL+y+l91eBHwb+NMn9Efh+4D+AzwLP"
+        b"nI3rHwc+A9xNqIGfAX4TuAz809nI503ge+jcAmOfIF8Wor0u8CJQLUR9ryxEft9L+Abwo8Dfpfd/L0R+K4uMXSV/"
+        b"gO8GfnkxxuEEuAT8ERBf9vPFqPdX6f0Pi9Hen4Ft4MPnGHsZeAm4BfzZubj/r3Nx/4mlaP/zS/H8yVLcf2kpxvv7"
+        b"SzEuv0nrfwM+AWy1GHscuAq8BLyW3qtWzOUrwE8Df9mK8v9pRX/edz7aPQBeB758Pvr3+/NR7u/AJ4FnEdwD4DPL"
+        b"Ue8JcJ3iDnwa+OvlmKc3lyPPRy8w9jnglQtRz1cvxHr6DvAF4C+AHyK5FcY+BfwkEJTYCIhQsK+txPx9HYhUsu+u"
+        b"RL4/WIn1+FfgQ7Ek2UdYzAF9OHvwZ4HFuiSdT6bapvqhmvsgixwXk+z5hBQ3sv1Yel9NuJyQ+FJbvIPF2nqExZxQ"
+        b"vVDtPJXkLlCc0zP5hlYJvlPc3p7W4Q57Z4Pv4wkpF5Rvtlk4w0fSqt6Y+4Hk2UBmx64actPDu3Jc6syOSy9zLmw2"
+        b"UCPZYdvzS3wg3IAPlRsKnw3Y9p3SWD9VVW/wnrH83qX7EPBW8LIQ4yORHfNceMF2dve22a7OzLAspJc8Vy4rjKus"
+        b"xGou78zZ2NUjUagcRoTSIJkr3W8swnJplAYJU2k/2TCVLyvPC6n7fqrDylxkXhnNh8IeS/t/N/iq6fWc9OTE2kTK"
+        b"qyGMczmSsLQv7XEhmwwmlG9M/FW9nrSO96wZxtgrOeGGEEWF7GB789r+9pzfB4ESxK3Qfen46tEYwYq0NqJfa0mI"
+        b"eCO0kq/ePNxahzOZsTmcQFiz4zXWlc6RCAzKmLBcQcYbO+arueyJqvCOexPLwGVWlf6imwqtdVh3QMcicXo5ibID"
+        b"WZR8CPWiL7nQOfQrD2kvAvEJOSuFM5p1q7IsxrzdzgSRofjuvXCw+eJhd/PFrU1iILi3laPDeD+qdF6gCrFNkZJ1"
+        b"VW3we5fvs0OsOC+GJbS70mgXipNrw53qa8oTnemQHL3MBjctmqGC58mteo1S0+Mhguxwnk3gELuoNhFIuA67qY+1"
+        b"OdG8tAbnFZUyuxVynokQhZ5Qhcw3QmPcqothoiEW+DoPaZ72hAtxrTuoUx+0cw7dio0t+N4YDTc9zk+UH/AbYz8A"
+        b"gStB1/VS6m53r8MmCWamJIKOlcYpehIFGr5fDVHnjlWU3Q3OQDu5EILQKEfHv4SMrPN7H7uPWgkZCrvwCKWL4eF5"
+        b"3U6X7/PVu9Ka9pFwMof0DWtug0V7N2/DB6rTjeBDaw9nq2BZutb+7v72dP9y51Jry2gPeu3DcQkRL+/4ZxEkpZ8j"
+        b"qxa2nr95uNO+OpVDGzk0YxszzdAM2eBXj5RvTVLEkYQjdfpDzQvBMcwQRXiAIWUNIq9OX9e0gFzJNAwNz1TPitxg"
+        b"ThYxHbks5jepIDOMh0zlku1NNY+S2ai5IcRLgQxSjUDaSpjPqyxKZfBFSS2p2Q0KI1dZSJZ0bPNg67O7t66zPazH"
+        b"3VyNqqIPBo5In76mUZJp5ho3w/j0JxiqmZxhuqOoCCgCIpda0N7o9DUMQcO+cPrGEBmkzRIjl0zJQM2aoim3Z3Rf"
+        b"+SqnbUfzs6FFsH3EKYZYahTqW92jgeWQ6LtiiEhgYoQBvT0KzziB+AxL06QBTwPNJks8pvE9l53ZeOeh0ySJU01E"
+        b"HwxHZyU7bpLGfCamPE30pvZd1KHFPYJDyS1KzZw7G0UdNKlDD7k1tiNR0c1o1FO+MLcTtb4VR1BnxRq7lppamZq2"
+        b"dMGZ+j1eAanuVvGM9R4dWeeymJR4vAXQnzui8CJxmWaS7VcQAxeaXVyMKwQG/1ZIixEqOmzfeGqBXGaFCE0QTScH"
+        b"6JpXX6lkuggoKz3Vp2HVvA2wyqtQ87cn6ZPW19FO6ewpoe/CYlcWRbMA8DS5KUJeXVkFrplAfEJKK5R1r46tw/m5"
+        b"Vp7JczOTELGyr+B/w6ILl0noXj9bMaEna6HUisg6XTA61M3WW3ExjoW63GwgR6SjWFTfYaffiK1MvWkreUS+Oegw"
+        b"GbUCclmcvk7MZqZPvJG6dH/qRkGHjMXuTwFq2loPDFJZTEfNmE7NdNHsdJyqtzMxnUzh4kEDjKo0XGxUFJPLbPy/"
+        b"V5kyuMtoKGIk1jdYOO+mo7JyBrdZigVdaiGy0blmLwZno4MPvt6GJq9DhW4NzTM7muiyw1pMq8HZ/wJCGWUh"
+    ),
+}
+# End of generated catalogs.
+
+
+def translations():
+    locale_name = next((os.environ[key] for key in ("LYRA_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+                        if os.environ.get(key)), "en")
+    language = locale_name.lower().split(".")[0].split("@")[0].replace("_", "-").split("-")[0]
+    if language in CATALOGS:
+        catalog = zlib.decompress(base64.b64decode(CATALOGS[language]))
+        return gettext.GNUTranslations(io.BytesIO(catalog))
+    return gettext.NullTranslations()
+
+
+_ = translations().gettext
+
+
+class VerifierHelpFormatter(argparse.HelpFormatter):
+    def add_usage(self, usage, actions, groups, prefix=None):
+        super().add_usage(usage, actions, groups, prefix if prefix is not None else _("usage: "))
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=text("Description"))
-    parser.add_argument("directory", type=Path, nargs="?", default=Path(__file__).resolve().parent)
-    parser.add_argument("--ca", type=Path, default=default_ca())
-    parser.add_argument("--archive", type=Path)
+    parser = argparse.ArgumentParser(
+        description=_("Verify a Lyra disclosure with Python 3 and OpenSSL."),
+        formatter_class=VerifierHelpFormatter, add_help=False)
+    positional = parser.add_argument_group(_("positional arguments"))
+    positional.add_argument("directory", type=Path, nargs="?", metavar=_("directory"),
+                            default=Path(__file__).resolve().parent,
+                            help=_("Session or export directory (defaults to this script's directory)."))
+    options = parser.add_argument_group(_("options"))
+    options.add_argument("-h", "--help", action="help", help=_("Show this help message and exit."))
+    options.add_argument("--ca", type=Path, metavar=_("FILE"), default=default_ca(),
+                         help=_("Trusted CA bundle for verifying timestamps."))
+    options.add_argument("--archive", type=Path, metavar=_("FILE"),
+                         help=_("Also verify the checksum of this encrypted archive."))
     args = parser.parse_args()
     if args.ca is None:
-        parser.error(text("MissingCA"))
+        parser.error(_("Supply --ca or set LYRA_TSA_CA to a trusted CA bundle."))
     times, failures = [], []
     redaction = None
     try:
@@ -395,14 +419,18 @@ if __name__ == "__main__":
     except (OSError, ValueError, IndexError, StopIteration, subprocess.CalledProcessError) as error:
         failures.append(str(error))
     for name, value in times:
-        print(text("VerifiedTimestamp").format(name, value))
+        print(_("TSA time for {0}: {1}").format(name, value))
     if redaction:
         # Older records use one reason for the entire list of ranges.
-        for label, key in (("RedactionRanges", "redactions"), ("RedactionRanges", "ranges"), ("RedactionReason", "reason"),
-                           ("RedactionDate", "redactedAtUtc")):
+        for label, key in (
+            (_("Redacted ranges (byte offset:length)"), "redactions"),
+            (_("Redacted ranges (byte offset:length)"), "ranges"),
+            (_("Stated redaction reason"), "reason"),
+            (_("Redaction date (UTC, recorder clock)"), "redactedAtUtc"),
+        ):
             if key in redaction:
-                print(f"{text(label)}: {json.dumps(redaction[key])}")
+                print(f"{label}: {json.dumps(redaction[key])}")
     if failures:
         sys.stdout.flush()
-        sys.exit(text("Failure").format("\n".join(failures)))
-    print(text("Success"))
+        sys.exit(_("Verification failed: {0}").format("\n".join(failures)))
+    print(_("Verified timestamp chain, byte disclosures and playback."))

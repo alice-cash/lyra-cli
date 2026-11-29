@@ -1,0 +1,30 @@
+name: Verifier gettext catalogs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install GNU gettext
+        run: sudo apt-get update && sudo apt-get install -y gettext
+      - name: Check translation coverage
+        run: |
+          xgettext --keyword=_ --no-location -o "$RUNNER_TEMP/verify.pot" bundle/verify.py
+          for catalog in bundle/locale/*/LC_MESSAGES/verify.po; do
+            msgcmp "$catalog" "$RUNNER_TEMP/verify.pot"
+          done
+      - name: Check embedded catalogs are current
+        run: |
+          python3 bundle/locale/compile.py
+          git diff --exit-code -- bundle/verify.py
