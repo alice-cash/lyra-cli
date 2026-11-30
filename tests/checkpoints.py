@@ -59,7 +59,7 @@ os.write(1, secret[1:] + b':after')
     export = root / "export"
     offset = original.index(secret.encode())
     subprocess.run([CLI, "--redact", session, export, f"{offset}:{len(secret)}:test credential"],
-                   env=env, check=True, capture_output=True)
+                   env=env, check=True, stdout=subprocess.DEVNULL)
     result = subprocess.run([CLI, "--raw", session], env=env, check=True, capture_output=True)
     assert result.stdout == original
     result = subprocess.run([CLI, "--raw", session.name, f"{offset}:{len(secret)}"], env=env, check=True, capture_output=True)

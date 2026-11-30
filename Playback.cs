@@ -11,6 +11,13 @@ internal static class Playback
         return reader.ReadToEnd();
     }
 
+    private static string EmbeddedVerifier()
+    {
+        // Skip the standalone CLI entry point while keeping the module discoverable by dataclasses.
+        return "import sys\nsys.modules['lyra_verifier'] = sys.modules[__name__]\n__name__ = 'lyra_verifier'\n"
+            + Resource(Evidence.Verifier);
+    }
+
     public static string? Review(string directory, string? destination)
     {
         directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
@@ -42,7 +49,7 @@ internal static class Playback
     public static (long Offset, int Bit)? LocateBitFlip(string directory, long start, long end, string root, long witnessStart)
     {
         var command = new ProcessStartInfo("python3") { RedirectStandardOutput = true };
-        string source = "__name__ = 'lyra_diagnostic'\n" + Resource(Evidence.Verifier) + """
+        string source = EmbeddedVerifier() + """
 
             directory, start, end, root, witness_start = sys.argv[1:]
             with (Path(directory) / "output.bin").open("rb") as data, (Path(directory) / "witness.bin").open("rb") as witness:
@@ -64,7 +71,7 @@ internal static class Playback
     public static void Cast(string directory, bool create)
     {
         // Execute the embedded, trusted implementation, never code from the supplied bundle.
-        string source = "__name__ = 'lyra_playback'\n" + Resource(Evidence.Verifier);
+        string source = EmbeddedVerifier();
         var start = new ProcessStartInfo("python3") { RedirectStandardError = true };
         foreach (string arg in new[] { "-I", "-c", source + """
 
