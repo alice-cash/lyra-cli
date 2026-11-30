@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using System.Reflection;
 
-Messages.SelectLanguage();
-
-if (args.Length == 0)
-{
-    Console.Error.WriteLine(Messages.Usage);
-    return 2;
-}
-
 try
 {
+    Messages.SelectLanguage();
+
+    if (args.Length == 0)
+    {
+        Console.Error.WriteLine(Messages.Usage);
+        return 2;
+    }
+
     if (args[0] is "-h" or "--help")
     {
         if (args.Length > 2 || (args.Length == 2 && args[1] != "all"))

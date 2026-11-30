@@ -21,20 +21,30 @@ Lyra sends only the timestamp query, which includes a digest and nonce, and
 checks the signed response against that query and the trusted CA bundle.
 HTTPS also protects the connection and hides the query from network observers.
 
-Substitute your endpoint and certificate path, then run:
+Run `lyra --help` to create `~/.config/lyra/config` on first use. If you set `XDG_CONFIG_HOME` to an absolute path, Lyra uses `$XDG_CONFIG_HOME/lyra/config`. Uncomment `tsa_url` and enter your authority’s URL before recording.
 
-```sh
-export LYRA_TSA_URL='https://your-authority.example/timestamp'
-export LYRA_TSA_CA='/path/to/trusted-tsa-ca.pem'
-lyra bash
-# Or run lyra ssh user@host
+```ini
+log_dir=~/.local/share/lyra
+checkpoint_seconds=15
+tsa_url=https://your-authority.example/timestamp
+# Optional settings (uncomment to enable)
+# tsa_ca=/path/to/trusted-tsa-ca.pem
+# language=es
+# archive_dir=/secondary-volume/lyra
+# archive_public_key=/path/to/lyra-recipient.asc
 ```
+
+Use one unquoted `key=value` per line. Blank lines and whole-line `#` comments are welcome. Paths accept `~/`. Relative certificate and archive paths start at the config file's directory. Relative `log_dir` paths start at the working directory, as before.
+
+Run `lyra bash` to record a shell or `lyra ssh user@host` to record an SSH session.
 
 Lyra prints the private session directory. In an interactive terminal with tmux installed, Lyra starts a private tmux session. The shell uses the upper pane and the bottom row shows the recording state, session ID, and latest successful TSA timestamp. The footer stays out of the transcript. Without tmux, with redirected input or output, or with an unset or dumb terminal type, Lyra records using the full terminal. Exit the recorded command to finalize it.
 
 Roll the mouse wheel up over the shell to browse earlier output. Scroll back to the bottom or press **q** to return live. Programs that request mouse input receive wheel events directly. Press **Shift+Page Up** to scroll back one page, or **Ctrl+B** followed by **[** to enter scrollback at the current line. Use the arrow keys or Page Up and Page Down to browse, then press **q** to return to live output. Recording continues while you browse. These navigation keys and screen redraws stay out of the transcript. Press **Ctrl+B** twice to send a literal Ctrl+B to the command.
 
-Every recording requires a timestamp authority. Lyra uses `LYRA_TSA_URL` first, then reads a single endpoint URL from `$XDG_CONFIG_HOME/lyra/tsa-server` (default `~/.config/lyra/tsa-server`). If neither is set, Lyra reports an error before starting the command. Set `LYRA_TSA_CA` to override the system CA bundle.
+Every recording requires `tsa_url`. The system CA bundle is the default for `tsa_ca`. Each setting accepts a per-run environment override with the uppercase key prefixed by `LYRA_`, such as `LYRA_TSA_URL`. Use `LYRA_CONFIG` to select a different config file.
+
+Existing `log_dir` entries still work. If the XDG config file is absent, Lyra also checks `~/.config/lyra/config`. The old `tsa-server` file beside the default config remains a fallback when no endpoint is configured.
 
 ## Keep an encrypted output archive
 
@@ -44,13 +54,7 @@ On the offline key-holding machine, export the public certificate for a key with
 gpg --armor --output lyra-recipient.asc --export "$FINGERPRINT"
 ```
 
-Transfer the public certificate to the recorder. Set these variables alongside the TSA settings before starting the command:
-
-```sh
-export LYRA_ARCHIVE_PUBLIC_KEY=/path/to/lyra-recipient.asc
-export LYRA_ARCHIVE_DIR=/secondary-volume/lyra
-lyra ssh user@host
-```
+Transfer the public certificate to the recorder. Set both `archive_public_key` and `archive_dir` in the config file before recording.
 
 GnuPG encrypts the live PTY output stream. The archive directory receives ciphertext at `<session-id>/output.gpg.partial` and Lyra renames it to `output.gpg` when encryption finishes successfully. Keep the private key on the recovery machine. The private working session under log_dir still holds plaintext for selecting and verifying redactions. Choose the export directory as the directory to hand over.
 
@@ -74,11 +78,11 @@ lyra --redact /path/to/session /path/to/new-export '4093:6:Access token' 9200:11
 lyra --verify /path/to/new-export
 ```
 
-The first range requires a reason. Each later range inherits the most recent reason in command-line order, even if the offsets are out of order. In the example, both ranges use “Access token”. Quote arguments containing spaces. A reason can contain colons, and its text is visible to export recipients. Lyra records each range and its effective reason in `public/redaction.json` and timestamps the export manifest using the configured TSA. The new directory contains public/output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Share only the export directory. A recipient needs their own trusted CA bundle via LYRA_TSA_CA and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
+The first range requires a reason. Each later range inherits the most recent reason in command-line order, even if the offsets are out of order. In the example, both ranges use “Access token”. Quote arguments containing spaces. A reason can contain colons, and its text is visible to export recipients. Lyra records each range and its effective reason in `public/redaction.json` and timestamps the export manifest using the configured TSA. The new directory contains public/output.bin with those bytes replaced by asterisks, a witness file that distinguishes hidden bytes from literal asterisks, and the signed proof chain. The export also includes a redacted session.cast, a README and a standalone Python 3 verifier that calls OpenSSL. Share only the export directory. A recipient needs their own trusted CA bundle via `tsa_ca` or `--ca` and can verify offline. The private directory contains the original bytes, salts and playback recording, including any PII that appeared on screen.
 
 ## What verification establishes
 
-Lyra requests one timestamp every 15 seconds when new output has arrived. Set `LYRA_CHECKPOINT_SECONDS=60` to request one per minute. The valid range is 1–60 whole seconds. An idle interval makes no request. Shutdown immediately seals any pending bytes, followed by the private and public final manifests.
+Lyra requests one timestamp every 15 seconds when new output has arrived. Set `checkpoint_seconds=60` to request one per minute. The valid range is 1–60 whole seconds. An idle interval makes no request. Shutdown immediately seals any pending bytes, followed by the private and public final manifests.
 
 Each interval is divided into 4,096-byte blocks and a possible partial block. Each block gets a Merkle root. Each block starts with an independent random 32-byte seed. Child seeds are HMAC-SHA-256 of the parent seed keyed over the single byte 0 for left or 1 for right. Each leaf uses its derived seed as its salt. A leaf hashes the prefix byte 0, the output byte and its salt with SHA-256. An internal node hashes prefix byte 1 followed by its two child hashes. The checkpoint commits to the SHA-256 digest of the ordered block roots, a random session ID, the checkpoint number, cumulative byte length and the SHA-512 digest of the previous timestamp response. Lyra checks each RFC 3161 response against its request and trusted CA before proceeding. External requests contain a message imprint and nonce.
 
@@ -119,7 +123,7 @@ After translating, run `python3 bundle/locale/compile.py` from the repository ro
 
 Each local session stores original output, playback, salts, command details and the private manifest in `private/`. The signed index, timing and verification tools live in `public/`, with checkpoint statements and receipts in `public/blocks/`. Use the redaction command to create the shareable export. Exports contain only public/, with checkpoint files in public/blocks/, the verifier and playback directly in public/, and a copy of the CA bundle and final receipt certificates.
 
-Run `python3 /path/to/session/public/verify.py` to verify a local session from any working directory. The script locates the session relative to itself and uses `--ca`, `LYRA_TSA_CA`, or the system CA bundle, in that order. An export's verifier also defaults to its own directory. For sessions created before this change, use `lyra --verify /path/to/session` or pass the session path to the current `bundle/verify.py`.
+Run `python3 /path/to/session/public/verify.py` to verify a local session from any working directory. The script locates the session relative to itself and uses `--ca`, `LYRA_TSA_CA`, the reviewer’s `tsa_ca` setting, or the system CA bundle, in that order. An export's verifier also defaults to its own directory. For sessions created before this change, use `lyra --verify /path/to/session` or pass the session path to the current `bundle/verify.py`.
 
 ## Redact during playback
 

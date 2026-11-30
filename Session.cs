@@ -4,27 +4,7 @@ using System.Text.Json;
 
 internal static class Session
 {
-    private static string LogDirectory()
-    {
-        string home = Environment.GetEnvironmentVariable("HOME") ?? throw new IOException(Messages.NoHome);
-        string config = Environment.GetEnvironmentVariable("LYRA_CONFIG") ?? Path.Combine(home, ".config/lyra/config");
-        string log = Path.Combine(home, ".local/share/lyra");
-        string[] lines;
-        try { lines = File.ReadAllLines(config, new UTF8Encoding(false, true)); }
-        catch (FileNotFoundException) { return log; }
-        catch (DirectoryNotFoundException) { return log; }
-
-        foreach (var raw in lines)
-        {
-            string line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith('#')) continue;
-            var parts = line.Split('=', 2, StringSplitOptions.TrimEntries);
-            if (parts.Length != 2 || parts[0] != "log_dir" || parts[1].Length == 0)
-                throw new FormatException(Messages.BadConfig(line));
-            log = parts[1].StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(home, parts[1][2..]) : parts[1];
-        }
-        return log;
-    }
+    private static string LogDirectory() => LyraConfig.Get("log_dir") ?? Path.Combine(LyraConfig.Home, ".local/share/lyra");
 
     private static string StoredSession(string id) => Path.Combine(LogDirectory(), "sessions", id);
 

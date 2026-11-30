@@ -8,7 +8,7 @@ internal static class Messages
 
     public static void SelectLanguage()
     {
-        string? language = Environment.GetEnvironmentVariable("LYRA_LANGUAGE");
+        string? language = LyraConfig.Get("language");
         if (string.IsNullOrWhiteSpace(language) && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LC_ALL")))
             language = Environment.GetEnvironmentVariable("LC_MESSAGES");
         if (string.IsNullOrWhiteSpace(language)) return;

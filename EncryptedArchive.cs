@@ -22,8 +22,8 @@ internal sealed class EncryptedArchive : IDisposable
 
     public static EncryptedArchive? Start(string session)
     {
-        string? root = Environment.GetEnvironmentVariable("LYRA_ARCHIVE_DIR");
-        string? key = Environment.GetEnvironmentVariable("LYRA_ARCHIVE_PUBLIC_KEY");
+        string? root = LyraConfig.Get("archive_dir");
+        string? key = LyraConfig.Get("archive_public_key");
         if (root == null && key == null) return null;
         if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(key) || !File.Exists(key))
             throw new ArgumentException(Messages.ArchiveConfig);

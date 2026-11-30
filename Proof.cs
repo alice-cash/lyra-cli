@@ -24,7 +24,7 @@ internal sealed class Proof : IDisposable
     {
         this.timestamped = timestamped;
         this.checkpointFailed = checkpointFailed;
-        string? setting = Environment.GetEnvironmentVariable("LYRA_CHECKPOINT_SECONDS");
+        string? setting = LyraConfig.Get("checkpoint_seconds");
         int seconds = 15;
         if (setting != null && (!int.TryParse(setting, out seconds) || seconds is < 1 or > 60))
             throw new ArgumentException(Messages.CheckpointInterval);

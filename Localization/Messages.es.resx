@@ -55,7 +55,7 @@
     <value>El destino de la exportación ya existe</value>
   </data>
   <data xml:space="preserve" name="ArchiveConfig">
-    <value>Configure LYRA_ARCHIVE_DIR con un directorio y LYRA_ARCHIVE_PUBLIC_KEY con una clave pública GPG exportada.</value>
+    <value>Configure archive_dir con un directorio y archive_public_key con una clave pública GPG exportada.</value>
   </data>
   <data xml:space="preserve" name="ArchiveLocation">
     <value>Elija un directorio de archivo fuera del directorio de la sesión</value>
@@ -90,10 +90,10 @@
     <value>Se requiere el programa script de util-linux</value>
   </data>
   <data xml:space="preserve" name="AuthorityConfig">
-    <value>Configure LYRA_TSA_URL o escriba la URL de su autoridad RFC 3161 en {0}.</value>
+    <value>Configure tsa_url en {0} o defina LYRA_TSA_URL.</value>
   </data>
   <data xml:space="preserve" name="TrustConfig">
-    <value>Configure LYRA_TSA_CA con la ruta al archivo PEM de la autoridad de certificación de confianza.</value>
+    <value>Configure tsa_ca con la ruta al archivo PEM de la autoridad de certificación de confianza.</value>
   </data>
   <data xml:space="preserve" name="MissingCA">
     <value>Falta el archivo de la autoridad de certificación de sellado de tiempo</value>
@@ -149,7 +149,7 @@ Use lyra --help all para ver ejemplos.</value>
   </data>
   <data name="HelpExamples" xml:space="preserve">
     <value>Grabar un comando
-  export LYRA_TSA_URL='https://su-autoridad.example/timestamp'
+  # En ~/.config/lyra/config, configure tsa_url=https://su-autoridad.example/timestamp
   lyra bash
 Sustituya la URL por la de su autoridad. Lyra muestra la ruta de la sesión.
 Al salir del intérprete se finaliza la grabación.
@@ -177,7 +177,7 @@ También puede usar lyra --verify SESIÓN para comprobar la grabación original.
   <data name="BundleReadmeResource" xml:space="preserve">
     <value>bundle-readme-es</value>
   </data>
-  <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS debe ser un número entero entre 1 y 60.</value></data>
+  <data name="CheckpointInterval" xml:space="preserve"><value>checkpoint_seconds debe ser un número entero entre 1 y 60.</value></data>
   <data name="SignedExport" xml:space="preserve"><value>Exportación censurada y sellada en {0}</value></data>
   <data name="BadTimestamp" xml:space="preserve"><value>La respuesta carece de una fecha de sellado.</value></data>
   <data name="VerifiedTimestamp" xml:space="preserve"><value>Sello de tiempo de {0}: {1}</value></data>

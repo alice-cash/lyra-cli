@@ -15,16 +15,13 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     authority(root)
     env = {k: v for k, v in os.environ.items() if not k.startswith("LYRA_")}
-    env.update(HOME=tmp, PATH=f"{tmp}:{env['PATH']}", LYRA_LANGUAGE="en", GATE_SUFFIX="unused",
-               TEST_TSA=str(root / "tsa.cnf"), LYRA_TSA_CA=str(root / "ca.pem"),
-               LYRA_TSA_URL="http://test.invalid", LYRA_CHECKPOINT_SECONDS="1")
-    env["XDG_CONFIG_HOME"] = str(root / "config")
-    settings = root / "config/lyra/tsa-server"
-    settings.parent.mkdir(parents=True)
-    settings.write_text("invalid-endpoint\n")
-    config = root / "lyra.conf"
-    config.write_text("log_dir=~/recordings\n")
-    env["LYRA_CONFIG"] = str(config)
+    env.update(HOME=tmp, PATH=f"{tmp}:{env['PATH']}", GATE_SUFFIX="unused",
+               TEST_TSA=str(root / "tsa.cnf"), XDG_CONFIG_HOME=str(root / "config"))
+    config = root / "config/lyra/config"
+    config.parent.mkdir(parents=True)
+    config.with_name("tsa-server").write_text("invalid-endpoint\n")
+    config.write_text("# local fixture\nlog_dir=~/recordings\ntsa_ca=~/ca.pem\n"
+                      "tsa_url=http://test.invalid\ncheckpoint_seconds=1\nlanguage=en\n")
     release = root / "continue"
     secret = "LYRA_TEST_SECRET_7348"
     prefix = b"x" * 8192 + b"before:"
@@ -80,7 +77,7 @@ os.write(1, secret[1:] + b':after')
             assert secret.encode() not in path.read_bytes(), f"Secret leaked in {path.relative_to(export)}"
     assert (session / "private/salts.bin").stat().st_size == 4 * 32
     assert (public / "witness.bin").stat().st_size < 1024
-    subprocess.run([sys.executable, "-I", export / "public/verify.py", export, "--ca", root / "ca.pem"],
+    subprocess.run([sys.executable, "-I", export / "public/verify.py", export],
                    env=env, check=True, capture_output=True)
 
     for target, message in ((session, "Verified session evidence"), (session / "public", "Verified session evidence"),

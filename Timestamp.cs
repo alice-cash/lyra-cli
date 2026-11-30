@@ -2,26 +2,21 @@ using System.Diagnostics;
 
 internal static class Timestamp
 {
-    private static string Settings => Path.Combine(
-        Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } config ? config :
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"),
-        "lyra", "tsa-server");
-
     private static string? authority;
     public static string Authority => authority ??= ReadAuthority();
 
     private static string ReadAuthority()
     {
-        string? endpoint = Environment.GetEnvironmentVariable("LYRA_TSA_URL")?.Trim();
+        string? endpoint = LyraConfig.Get("tsa_url")?.Trim();
         if (!string.IsNullOrEmpty(endpoint)) return endpoint;
 
-        string settings = Settings;
+        string settings = Path.Combine(LyraConfig.DirectoryPath, "tsa-server");
         endpoint = File.Exists(settings) ? File.ReadAllText(settings).Trim() : null;
-        if (string.IsNullOrEmpty(endpoint)) throw new ArgumentException(Messages.AuthorityConfig(settings));
+        if (string.IsNullOrEmpty(endpoint)) throw new ArgumentException(Messages.AuthorityConfig(LyraConfig.FilePath));
         return endpoint;
     }
 
-    private static string Trust => Environment.GetEnvironmentVariable("LYRA_TSA_CA") ?? SystemTrust();
+    private static string Trust => LyraConfig.Get("tsa_ca") ?? SystemTrust();
 
     private static string SystemTrust()
     {

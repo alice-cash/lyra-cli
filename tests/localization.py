@@ -30,6 +30,21 @@ with tempfile.TemporaryDirectory() as tmp:
         assert result.returncode == code, result.stderr
         return result
 
+    custom = root / "custom" / "settings.conf"
+    env["LYRA_CONFIG"] = str(custom)
+    run(CLI, "--version")
+    defaults = custom.read_text()
+    assert [line for line in defaults.splitlines() if line and not line.startswith("#")] == [
+        "log_dir=~/.local/share/lyra", "checkpoint_seconds=15"]
+    assert env["LYRA_TSA_URL"] not in defaults and env["LYRA_TSA_CA"] not in defaults
+    custom.write_text("language=en\n")
+    assert "usage: lyra" in run(CLI, "--help").stdout
+    assert "uso: lyra" in run(CLI, "--help", language="es").stdout
+    assert custom.read_text() == "language=en\n"
+    custom.write_text("# typo on the next line\nunknown_key=value\n")
+    assert f"{custom}:2" in run(CLI, "--help", code=1).stderr
+    del env["LYRA_CONFIG"]
+    env.pop("XDG_CONFIG_HOME", None)
     assert "uso: lyra" in run(CLI, code=2).stderr
     assert "usage: lyra" in run(CLI, language="fr-CA", code=2).stderr
     flat = root / "flat"
@@ -50,13 +65,12 @@ with tempfile.TemporaryDirectory() as tmp:
     for flag in ("--raw", "--dump"):
         assert not run(CLI, flag, flat).stdout
 
-    env.pop("XDG_CONFIG_HOME", None)
     endpoint = env.pop("LYRA_TSA_URL")
     missing = run(CLI, "touch", root / "ran", code=1)
     settings = root / ".config/lyra/tsa-server"
-    assert "LYRA_TSA_URL" in missing.stderr and str(settings) in missing.stderr
+    assert "LYRA_TSA_URL" in missing.stderr and str(settings.with_name("config")) in missing.stderr
     assert not (root / "ran").exists() and not (root / ".local/share/lyra/sessions").exists()
-    settings.parent.mkdir(parents=True)
+    assert settings.with_name("config").read_text() == defaults
     settings.write_text(endpoint + "\n")
     for flag in ("--proof", "--prove", "--find-tsa-server", "--check"):
         assert "uso: lyra" in run(CLI, flag, code=1).stderr

@@ -55,7 +55,7 @@
     <value>Export destination exists</value>
   </data>
   <data xml:space="preserve" name="ArchiveConfig">
-    <value>Set LYRA_ARCHIVE_DIR and LYRA_ARCHIVE_PUBLIC_KEY to a directory and an exported GPG public key.</value>
+    <value>Set archive_dir and archive_public_key to a directory and an exported GPG public key.</value>
   </data>
   <data xml:space="preserve" name="ArchiveLocation">
     <value>Choose a separate archive directory outside the session</value>
@@ -90,10 +90,10 @@
     <value>util-linux script is required</value>
   </data>
   <data xml:space="preserve" name="AuthorityConfig">
-    <value>Set LYRA_TSA_URL or write your RFC 3161 authority's URL to {0}.</value>
+    <value>Set tsa_url in {0} or supply LYRA_TSA_URL.</value>
   </data>
   <data xml:space="preserve" name="TrustConfig">
-    <value>Set LYRA_TSA_CA to the trusted TSA CA PEM file.</value>
+    <value>Set tsa_ca to the trusted TSA CA PEM file.</value>
   </data>
   <data xml:space="preserve" name="MissingCA">
     <value>TSA CA file missing</value>
@@ -149,7 +149,7 @@ Run lyra --help all for examples.</value>
   </data>
   <data name="HelpExamples" xml:space="preserve">
     <value>Record a command
-  export LYRA_TSA_URL='https://your-authority.example/timestamp'
+  # In ~/.config/lyra/config, set tsa_url=https://your-authority.example/timestamp
   lyra bash
 Substitute your authority's URL. Lyra prints the session path.
 Exit the shell to finalize the recording.
@@ -177,7 +177,7 @@ You can also run lyra --verify SESSION to check the original recording.</value>
   <data name="BundleReadmeResource" xml:space="preserve">
     <value>bundle-readme</value>
   </data>
-  <data name="CheckpointInterval" xml:space="preserve"><value>LYRA_CHECKPOINT_SECONDS must be a whole number from 1 to 60.</value></data>
+  <data name="CheckpointInterval" xml:space="preserve"><value>checkpoint_seconds must be a whole number from 1 to 60.</value></data>
   <data name="SignedExport" xml:space="preserve"><value>Timestamped redacted export saved to {0}</value></data>
   <data name="BadTimestamp" xml:space="preserve"><value>Timestamp response has no signing time.</value></data>
   <data name="VerifiedTimestamp" xml:space="preserve"><value>TSA time for {0}: {1}</value></data>

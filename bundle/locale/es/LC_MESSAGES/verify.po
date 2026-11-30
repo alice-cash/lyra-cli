@@ -131,3 +131,6 @@ msgstr "Conjunto de certificados de confianza para verificar los sellos de tiemp
 
 msgid "Also verify the checksum of this encrypted archive."
 msgstr "Verifica también la suma de comprobación de este archivo cifrado."
+
+msgid "Invalid config line at {0}:{1}"
+msgstr "Línea de configuración no válida en {0}:{1}"
