@@ -66,7 +66,7 @@ CATALOGS = {
         b"X34bDnVaSYVq9cUz3ZrobsRYCKvG2v8CGByEfQ=="
     ),
 }
-
+# End of generated catalogs. Do not modify this line.
 
 # ---------------------------------------------------------------------------
 # Protocol Constants & Data Structures
