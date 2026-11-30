@@ -98,3 +98,5 @@ Run `lyra --help all` for the full command reference.
 
 * **Code License:** GNU General Public License v3.0 only (`GPL-3.0-only`)
 * **Mascot (`docs/assets/lyra-mascot.png`):** Adapted from *Lyre Bird* by Samuel Sidney (*The Three Colonies of Australia*, 1853, p. 302) via [Wikimedia Commons](https://wikimedia.org). Public Domain.
+
+Lyra is developed with AI assistance. Contributions are reviewed and tested before they’re committed. Repository-specific guidance for coding agents is in [AGENTS.md](AGENTS.md).
