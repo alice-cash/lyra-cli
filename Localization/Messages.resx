@@ -114,7 +114,7 @@
     <value>[lyra] session {0}</value>
   </data>
   <data xml:space="preserve" name="ExitSummary">
-    <value>exit code {0} after {1}</value>
+    <value>exit code {0} after {1} | session ID {2}</value>
   </data>
   <data xml:space="preserve" name="CheckpointFailed">
     <value>[lyra] checkpoint failed: {0}</value>

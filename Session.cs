@@ -26,11 +26,20 @@ internal static class Session
         return log;
     }
 
+    private static string StoredSession(string id) => Path.Combine(LogDirectory(), "sessions", id);
+
+    public static string ResolveDirectory(string session)
+    {
+        if (session.Length == 0 || session != Path.GetFileName(session) || Directory.Exists(session))
+            return session;
+        return StoredSession(session);
+    }
+
     public static string Create()
     {
         var now = DateTimeOffset.UtcNow;
         string id = $"{now.ToUnixTimeSeconds()}-{now.Ticks % TimeSpan.TicksPerSecond * 100:D9}-{Environment.ProcessId}";
-        string directory = Path.Combine(LogDirectory(), "sessions", id);
+        string directory = StoredSession(id);
         CreatePrivateDirectory(Path.GetFullPath(Path.Combine(directory, Evidence.Private)));
         CreatePrivateDirectory(Path.GetFullPath(Path.Combine(directory, Evidence.Public, Evidence.Blocks)));
         return directory;

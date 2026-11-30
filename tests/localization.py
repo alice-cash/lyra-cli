@@ -87,10 +87,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "[lyra] sesión " in result.stderr
     session, = (root / ".local/share/lyra/sessions").iterdir()
 
+    assert result.stderr.splitlines()[-1].endswith(f" | ID de sesión {session.name}")
+    assert run(CLI, "--dump", session.name, "0:5").stdout == run(CLI, "--dump", session, "0:5").stdout
+
     def playback_search():
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-        viewer = subprocess.Popen([CLI, "--playback", session], stdin=slave,
+        viewer = subprocess.Popen([CLI, "--playback", session.name], stdin=slave,
                                   stdout=slave, stderr=slave, env=env)
         os.close(slave)
         screen = bytearray()

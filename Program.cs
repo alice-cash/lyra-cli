@@ -54,14 +54,14 @@ try
     if (args[0] == "--playback")
     {
         if (args.Length is < 2 or > 3) throw new ArgumentException(Messages.Usage);
-        var saved = Playback.Review(args[1], args.ElementAtOrDefault(2));
+        var saved = Playback.Review(Session.ResolveDirectory(args[1]), args.ElementAtOrDefault(2));
         if (saved != null) Console.WriteLine(Messages.SignedExport(saved));
         return 0;
     }
     if (args[0] is "--dump" or "--raw")
     {
         if (args.Length is < 2 or > 3) throw new ArgumentException(Messages.Usage);
-        Transcript.Print(args[1], args.ElementAtOrDefault(2), raw: args[0] == "--raw");
+        Transcript.Print(Session.ResolveDirectory(args[1]), args.ElementAtOrDefault(2), raw: args[0] == "--raw");
         return 0;
     }
     if (args[0] == "--redact")
@@ -117,7 +117,7 @@ try
             FormattableString duration = elapsed.TotalSeconds >= 1
                 ? (FormattableString)$"{elapsed.TotalSeconds:F1}s"
                 : $"{elapsed.TotalMilliseconds:F1}ms";
-            string summary = Messages.ExitSummary(code, duration.ToString());
+            string summary = Messages.ExitSummary(code, duration.ToString(), Path.GetFileName(directory));
             Session.Write(privateDirectory, Evidence.Exit, FormattableString.Invariant($"exit code {code} after {duration}\n"));
             if (captured && saved) proof.Finish(directory, archiveFile);
             try { Console.Error.WriteLine($"[lyra] {summary}"); } catch (IOException) { }

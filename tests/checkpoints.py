@@ -22,6 +22,9 @@ with tempfile.TemporaryDirectory() as tmp:
     settings = root / "config/lyra/tsa-server"
     settings.parent.mkdir(parents=True)
     settings.write_text("invalid-endpoint\n")
+    config = root / "lyra.conf"
+    config.write_text("log_dir=~/recordings\n")
+    env["LYRA_CONFIG"] = str(config)
     release = root / "continue"
     secret = "LYRA_TEST_SECRET_7348"
     prefix = b"x" * 8192 + b"before:"
@@ -62,7 +65,7 @@ os.write(1, secret[1:] + b':after')
                    env=env, check=True, capture_output=True)
     result = subprocess.run([CLI, "--raw", session], env=env, check=True, capture_output=True)
     assert result.stdout == original
-    result = subprocess.run([CLI, "--raw", session, f"{offset}:{len(secret)}"], env=env, check=True, capture_output=True)
+    result = subprocess.run([CLI, "--raw", session.name, f"{offset}:{len(secret)}"], env=env, check=True, capture_output=True)
     assert result.stdout == secret.encode()
 
     public = export / "public"

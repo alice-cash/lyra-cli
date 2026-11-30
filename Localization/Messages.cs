@@ -70,7 +70,7 @@ internal static class Messages
     public static string StartFailed(string program) => Format(nameof(StartFailed), program);
     public static string ArchiveFailed(string details) => Format(nameof(ArchiveFailed), details);
     public static string SessionStarted(string directory) => Format(nameof(SessionStarted), directory);
-    public static string ExitSummary(int code, string duration) => Format(nameof(ExitSummary), code, duration);
+    public static string ExitSummary(int code, string duration, string sessionId) => Format(nameof(ExitSummary), code, duration, sessionId);
     public static string CheckpointInterval => Get();
     public static string CheckpointFailed(string details) => Format(nameof(CheckpointFailed), details);
     public static string SessionStatus(string state, string sessionId, string timestamp) =>

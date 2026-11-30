@@ -60,6 +60,8 @@ On the recovery machine, decrypt with `gpg --output recovered.bin --decrypt /pat
 
 Use `lyra --verify DIRECTORY` for either a session or an export. Lyra detects the evidence layout automatically.
 
+For `--playback`, `--dump`, and `--raw`, pass a directory path or a session ID such as `1796014058-004836600-1752117`. Lyra uses an existing directory in the current working directory first, then looks up a bare ID under `log_dir/sessions`.
+
 Run `lyra --dump SESSION` to inspect the recorded output. Each row starts with its absolute decimal byte offset. The middle has one cell per byte, grouped in eights. Visible ASCII characters appear literally. Spaces (`20`), control bytes, and non-ASCII bytes appear as two hexadecimal digits. The right column shows the ASCII preview.
 
 For example, in a row starting at 64, text beginning in the third cell starts at byte 66. Use `lyra --dump SESSION 66:4` to check those four bytes, then use `66:4:username` as the first argument after the export directory. For scripts, `lyra --raw SESSION 66:4 > excerpt.bin` writes those exact bytes to standard output. Omit the range from either command to read the whole transcript.

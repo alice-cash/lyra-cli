@@ -114,7 +114,7 @@
     <value>[lyra] sesión {0}</value>
   </data>
   <data xml:space="preserve" name="ExitSummary">
-    <value>código de salida {0} tras {1}</value>
+    <value>código de salida {0} tras {1} | ID de sesión {2}</value>
   </data>
   <data xml:space="preserve" name="CheckpointFailed">
     <value>[lyra] falló el punto de control: {0}</value>
