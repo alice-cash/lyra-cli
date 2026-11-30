@@ -67,14 +67,19 @@
     <value>No se pudo verificar o generar la reproducción</value>
   </data>
   <data name="PlaybackTerminalRequired" xml:space="preserve"><value>La reproducción requiere una terminal interactiva</value></data>
+  <data name="BadPlaybackState" xml:space="preserve"><value>El estado guardado de censura de reproducción no es válido</value></data>
   <data name="PlaybackMarkStart" xml:space="preserve"><value>Espacio: marcar inicio</value></data>
-  <data name="PlaybackConfirmSelection" xml:space="preserve"><value>Espacio: confirmar selección</value></data>
-  <data name="PlaybackPlayPauseRedact" xml:space="preserve"><value>Espacio: reproducir/pausar   R: censurar</value></data>
-  <data name="PlaybackExport" xml:space="preserve"><value>Intro: exportar ({0})</value></data>
+  <data name="PlaybackMarkEnd" xml:space="preserve"><value>Espacio: marcar fin</value></data>
+  <data name="PlaybackPlayPauseRedact" xml:space="preserve"><value>Espacio: pausar/seguir R: censurar /:buscar n/N:repetir</value></data>
+  <data name="PlaybackControlGlyphs" xml:space="preserve"><value>V: glifos</value></data>
+  <data name="PlaybackControlDots" xml:space="preserve"><value>V: puntos</value></data>
+  <data name="PlaybackSelectedRanges" xml:space="preserve"><value>Censuras: {0}</value></data>
+  <data name="PlaybackFinishRedaction" xml:space="preserve"><value>Esc: terminar censura</value></data>
   <data name="PlaybackUndoQuit" xml:space="preserve"><value>U: deshacer   Q: salir</value></data>
-  <data name="PlaybackExportConfirmation" xml:space="preserve"><value>¿Exportar {0} censuras? [s/N]</value></data>
-  <data name="PlaybackRedactConfirmation" xml:space="preserve"><value>¿Censurar {0} bytes? [s/N]</value></data>
-  <data name="PlaybackReason" xml:space="preserve"><value>Motivo (se incluirá en la exportación):</value></data>
+  <data name="PlaybackReason" xml:space="preserve"><value>Motivo (se incluirá en la exportación). Déjelo vacío para cancelar; Esc también cancela:</value></data>
+  <data name="PlaybackSearchPrompt" xml:space="preserve"><value>Buscar: /</value></data>
+  <data name="NoPreviousSearch" xml:space="preserve"><value>No hay una búsqueda anterior</value></data>
+  <data name="PlaybackSearchNotFound" xml:space="preserve"><value>No se encontró el patrón: {0}</value></data>
   <data xml:space="preserve" name="ProofIncomplete">
     <value>La prueba de la sesión está incompleta</value>
   </data>
@@ -144,7 +149,12 @@ Al salir del intérprete se finaliza la grabación.
 
 Revisar y censurar de forma interactiva
   lyra --playback SESIÓN
-Pulse R para seleccionar texto y marcar los límites con la barra espaciadora.
+Pulse R y use la barra espaciadora para marcar inicio y fin por parejas. Un nuevo
+intervalo quita el resaltado en las zonas donde se solapa. Pulse Esc al terminar
+y escriba un motivo; déjelo vacío o pulse Esc para cancelar.
+Pulse / para buscar; Enter con la consulta vacía repite la búsqueda anterior. Use
+n y N para repetir hacia delante y hacia atrás.
+En modo de símbolos, las secuencias de escape completas aparecen como ◇ y retroceso como ⌫.
 
 Inspeccionar o extraer bytes
   lyra --dump SESIÓN 64:16

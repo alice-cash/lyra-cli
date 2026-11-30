@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-internal sealed record PlaybackSelection(string[] Ranges, string Reason);
+internal sealed record PlaybackSelection(string? Reason);
 
 internal static class Playback
 {
@@ -13,16 +13,23 @@ internal static class Playback
 
     public static string? Review(string directory, string? destination)
     {
+        directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         Disclosure.Verify(directory, false);
         var timeline = PlaybackTimeline.Load(
             Path.Combine(Evidence.PrivateDirectory(directory), Evidence.Output),
             Path.Combine(Evidence.PublicDirectory(directory), Evidence.Timing));
-        PlaybackSelection? selection = PlaybackViewer.Run(timeline);
+        string sessionId = File.ReadAllLines(Path.Combine(Evidence.PublicDirectory(directory), Evidence.Index))[1];
+        string statePath = PlaybackStateStore.PathForSession(directory, sessionId);
+        PlaybackRedactions redactions = PlaybackStateStore.Load(statePath, timeline, sessionId);
+        PlaybackSelection? selection = PlaybackViewer.Run(timeline, redactions);
         if (selection == null) return null;
-        directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        PlaybackStateStore.Save(statePath, timeline, redactions.Ranges, sessionId);
+        if (string.IsNullOrWhiteSpace(selection.Reason)) return null;
         destination ??= directory + "-redacted-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fffffff");
         Disclosure.Export(directory, destination,
-            selection.Ranges, selection.Reason);
+            PlaybackStateStore.ToExportSpecs(timeline, redactions.Ranges, selection.Reason), selection.Reason);
+        redactions.AssignReasonToUnassigned(selection.Reason);
+        PlaybackStateStore.Save(statePath, timeline, redactions.Ranges, sessionId);
         return Path.GetFullPath(destination);
     }
 

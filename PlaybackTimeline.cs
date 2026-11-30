@@ -13,11 +13,62 @@ internal sealed class PlaybackTimeline
     private readonly PlaybackEvent[] events;
 
     public int Length => characters.Length;
+    public long ByteLength => byteOffsets[^1];
     public IReadOnlyList<PlaybackEvent> Events => events;
     public int LineCount => lines.Length;
     public Rune CharacterAt(int position) => characters[position];
     public bool IsPrintableAt(int position) => printable[position];
     public long ByteOffsetAt(int position) => byteOffsets[position];
+
+    public string DisplayCharacterAt(int position, bool showControlGlyphs)
+    {
+        Rune character = characters[position];
+        if (printable[position]) return character.ToString();
+        if (!showControlGlyphs) return "·";
+
+        int value = character.Value;
+        if (value == 0x1b && DisplayEndAt(position, true) > position + 1) return "◇";
+        if (value == '\b' || value == '\u007f') return "⌫";
+        if (value is >= 0 and <= 0x1f) return new Rune(0x2400 + value).ToString();
+        return "·";
+    }
+
+    public int DisplayEndAt(int position, bool compactEscapeSequences) =>
+        compactEscapeSequences ? EscapeSequenceEndAt(position) : position + 1;
+
+    public int DisplayColumnAt(int position, bool compactEscapeSequences)
+    {
+        int current = LineStart(RowAt(position));
+        int column = 0;
+        while (current < position)
+        {
+            int next = DisplayEndAt(current, compactEscapeSequences);
+            if (next > position) break;
+            current = next;
+            column++;
+        }
+        return column;
+    }
+
+    public int MoveToDisplayColumn(int row, int column, bool compactEscapeSequences)
+    {
+        int position = LineStart(row);
+        int end = LineEnd(row);
+        while (position < end && column > 0)
+        {
+            position = Math.Min(end, DisplayEndAt(position, compactEscapeSequences));
+            column--;
+        }
+        return position;
+    }
+
+    public int CharacterPositionAtByteOffset(long offset)
+    {
+        int position = LowerBound(byteOffsets, offset);
+        if (position == byteOffsets.Length || byteOffsets[position] != offset)
+            throw new InvalidDataException(Messages.BadPlaybackState);
+        return position;
+    }
 
     private PlaybackTimeline(byte[] raw, IEnumerable<(long Milliseconds, long ByteEnd)> outputEvents)
     {
@@ -101,6 +152,30 @@ internal sealed class PlaybackTimeline
     public int MoveToColumn(int row, int column) =>
         Math.Min(LineEnd(row), lines[row] + column);
 
+    public int? FindNext(string query, int cursor)
+    {
+        Rune[] pattern = query.EnumerateRunes().ToArray();
+        if (pattern.Length == 0) return null;
+        int first = cursor >= characters.Length ? characters.Length : cursor + 1;
+        for (int position = first; position + pattern.Length <= characters.Length; position++)
+            if (Matches(position, pattern)) return position;
+        for (int position = 0; position < first && position + pattern.Length <= characters.Length; position++)
+            if (Matches(position, pattern)) return position;
+        return null;
+    }
+
+    public int? FindPrevious(string query, int cursor)
+    {
+        Rune[] pattern = query.EnumerateRunes().ToArray();
+        if (pattern.Length == 0) return null;
+        int last = characters.Length - pattern.Length;
+        for (int position = Math.Min(cursor - 1, last); position >= 0; position--)
+            if (Matches(position, pattern)) return position;
+        for (int position = last; position >= cursor && position >= 0; position--)
+            if (Matches(position, pattern)) return position;
+        return null;
+    }
+
     public int EventAtOrAfter(int position)
     {
         int low = 0, high = events.Length;
@@ -111,6 +186,48 @@ internal sealed class PlaybackTimeline
             else high = middle;
         }
         return low;
+    }
+
+    private bool Matches(int position, Rune[] pattern)
+    {
+        for (int i = 0; i < pattern.Length; i++)
+            if (characters[position + i] != pattern[i]) return false;
+        return true;
+    }
+
+    private int EscapeSequenceEndAt(int position)
+    {
+        if (characters[position].Value != 0x1b || position + 1 >= characters.Length)
+            return position + 1;
+
+        int introducer = characters[position + 1].Value;
+        if (introducer == '[')
+        {
+            int current = position + 2;
+            while (current < characters.Length)
+            {
+                int value = characters[current].Value;
+                if (value is >= 0x40 and <= 0x7e) return current + 1;
+                if (value is < 0x20 or > 0x3f) return position + 1;
+                current++;
+            }
+            return position + 1;
+        }
+
+        if (introducer is ']' or 'P' or 'X' or '^' or '_')
+        {
+            for (int current = position + 2; current < characters.Length; current++)
+            {
+                int value = characters[current].Value;
+                if ((introducer == ']' && value == 0x07) ||
+                    (value == 0x1b && current + 1 < characters.Length &&
+                     characters[current + 1].Value == '\\'))
+                    return value == 0x07 ? current + 1 : current + 2;
+            }
+            return position + 1;
+        }
+
+        return introducer is >= 0x30 and <= 0x7e ? position + 2 : position + 1;
     }
 
     private static int LowerBound(long[] values, long value)

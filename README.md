@@ -122,16 +122,31 @@ directory, Lyra creates a timestamped sibling directory. Use Up and Down to move
 a line, Page Up and Page Down to move a screen, Home and End to jump to the
 beginning or end, and Left and Right to move one character. Space plays or pauses
 using recorded output timing. The viewer displays the transcript with control
-characters represented as dots.
+characters represented as dots. Press `V` to toggle Unicode control glyphs:
+complete terminal escape sequences collapse to `◇`, backspace and DEL appear as
+`⌫`, and other C0 characters use control-picture symbols. A standalone Escape
+character appears as `␛`. Press `/` to enter a search; Enter with an empty query
+repeats the last search. Use `n` and `N` to repeat forward and backward.
 
 The interactive viewer is implemented in C#. Lyra still includes Python for
 standalone export verification and asciicast generation.
 
-Press R, move to the start, press Space, move to the end, and press Space again.
-Type Y to queue the range. Repeat to add more ranges. U removes the last queued range. Press Enter, confirm the export with Y, and enter a reason. The cursor marks a boundary before the
-current character, so move past the last character to include it. Esc cancels
-selection. Q exits. The reason is included in the export, so keep private text
-out of it.
+Press R to enter redaction mode. Space marks alternating start and end
+boundaries; each completed range toggles the highlighted bytes, so overlapping
+an existing range removes that portion. Repeat pairs as needed. U undoes the
+last pair. The cursor marks a boundary before the current character, so move
+past the last character to include it. Press Esc to finish selection and enter
+the reason. Leave the reason blank or press Esc to cancel. Q exits playback.
+The reason is included in the export, so keep private text out of it. A reason
+entered on a later playback applies to newly added ranges; already-exported
+ranges retain their reason, and exports record each range's reason separately.
+
+Playback redaction ranges are also saved locally under Lyra's user data, keyed
+to the session path and signed identity. They reappear on the next playback and
+can be toggled off. This editable state is kept outside the signed session; the
+original transcript and evidence files remain unchanged. When the cursor is over
+a saved range, the viewer shows its last successfully exported reason beside
+the redaction count.
 
 Lyra saves the stated reason, byte ranges, and the recorder’s UTC export date in `redaction.json` and timestamps
 `redaction.sha512`, which covers the complete export. The original session stays

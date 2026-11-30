@@ -83,34 +83,168 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not (root / "ran").exists() and not (root / ".local/share/lyra/sessions").exists()
     run(CLI, "--version")
     env["PATH"] = original_path
-    result = run(CLI, "printf", "hello")
+    result = run(CLI, "printf", "helloworld")
     assert "[lyra] sesión " in result.stderr
     session, = (root / ".local/share/lyra/sessions").iterdir()
-    master, slave = pty.openpty()
-    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
-    viewer = subprocess.Popen([CLI, "--playback", session], stdin=slave, stdout=slave,
-                              stderr=slave, env=env)
-    os.close(slave)
-    screen = bytearray()
-    sent_quit = False
-    deadline = time.monotonic() + 30
-    while viewer.poll() is None and time.monotonic() < deadline:
-        ready, _, _ = select.select([master], [], [], 0.1)
-        if ready:
+
+    def playback_search():
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        viewer = subprocess.Popen([CLI, "--playback", session], stdin=slave,
+                                  stdout=slave, stderr=slave, env=env)
+        os.close(slave)
+        screen = bytearray()
+
+        def wait_for(needle, count=1):
+            deadline = time.monotonic() + 10
+            while screen.count(needle) < count and viewer.poll() is None and time.monotonic() < deadline:
+                ready, _, _ = select.select([master], [], [], 0.1)
+                if ready:
+                    try:
+                        screen.extend(os.read(master, 65536))
+                    except OSError:
+                        break
+            assert screen.count(needle) >= count, \
+                f"Playback search UI did not show {needle!r}: {screen[-2000:]!r}"
+
+        try:
+            wait_for(b"R: censurar")
+            wait_for(b"/:buscar")
+            wait_for(b"n/N:repetir")
+            wait_for(b"V: glifos")
+            os.write(master, b"v")
+            wait_for(b"V: puntos")
+            os.write(master, b"v")
+            wait_for(b"V: glifos", 2)
+            os.write(master, b"/")
+            wait_for(b"Buscar: /")
+            os.write(master, b"world\r")
+            wait_for(b"\x1b[1;6H")
+            wait_for(b"\x1b[4m")
+            underline_count = screen.count(b"\x1b[4m")
+            os.write(master, b"/\r")
+            wait_for(b"\x1b[4m", underline_count + 1)
+            os.write(master, b"nNq")
+            viewer.wait(timeout=20)
+            ready, _, _ = select.select([master], [], [], 0.1)
+            if ready:
+                try:
+                    screen.extend(os.read(master, 65536))
+                except OSError:
+                    pass
+            assert viewer.returncode == 0 and b"\x1b[?1049l" in screen, screen[-2000:]
+        finally:
+            if viewer.poll() is None:
+                viewer.kill()
+                viewer.wait()
+            os.close(master)
+
+    def playback_selection(export, reason, spans, initial_count, final_count, hover_reason=None):
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        viewer = subprocess.Popen([CLI, "--playback", session, export], stdin=slave,
+                                  stdout=slave, stderr=slave, env=env)
+        os.close(slave)
+        screen = bytearray()
+
+        def wait_for(needle):
+            deadline = time.monotonic() + 10
+            while needle not in screen and viewer.poll() is None and time.monotonic() < deadline:
+                ready, _, _ = select.select([master], [], [], 0.1)
+                if ready:
+                    try:
+                        screen.extend(os.read(master, 65536))
+                    except OSError:
+                        break
+            assert needle in screen, f"Playback UI did not show {needle!r}: {screen[-2000:]!r}"
+
+        def wait_for_count(needle, count):
+            deadline = time.monotonic() + 10
+            while screen.count(needle) < count and viewer.poll() is None and time.monotonic() < deadline:
+                ready, _, _ = select.select([master], [], [], 0.1)
+                if ready:
+                    try:
+                        screen.extend(os.read(master, 65536))
+                    except OSError:
+                        break
+            assert screen.count(needle) >= count, f"Playback cursor did not move to {needle!r}"
+
+        try:
+            wait_for(b"R: censurar")
+            os.write(master, b"r")
+            wait_for(b"Espacio: marcar inicio")
+            assert f"Censuras: {initial_count}".encode() in screen, "Unexpected saved redaction ranges"
+            if hover_reason:
+                assert f"Censuras: {initial_count} - {hover_reason}".encode() in screen, \
+                    "Saved redaction reason was not shown"
+            position = 0
+
+            def move_right():
+                nonlocal position
+                position += 1
+                cursor = f"\x1b[1;{position + 1}H".encode()
+                wait_for_count(cursor, screen.count(cursor) + 1)
+
+            for start, end in spans:
+                while position < start:
+                    os.write(master, b"\x1bOC")
+                    move_right()
+                os.write(master, b" ")
+                wait_for(b"Espacio: marcar fin")
+                while position < end:
+                    os.write(master, b"\x1bOC")
+                    move_right()
+                os.write(master, b" ")
+            if spans:
+                wait_for(f"Censuras: {final_count}".encode())
+            os.write(master, b"\x1b")
+            if final_count > 0:
+                wait_for(b"Motivo (")
+                os.write(master, b"\x1b" if reason is None else reason.encode() + b"\r")
             try:
-                screen.extend(os.read(master, 65536))
-            except OSError:
-                break
-            if not sent_quit and b"Espacio:" in screen:
-                os.write(master, b"q")
-                sent_quit = True
-    try:
-        viewer.wait(timeout=5)
-    except subprocess.TimeoutExpired:
-        viewer.kill()
-        raise AssertionError(f"Playback viewer did not exit after Q: {screen[-2000:]!r}")
-    assert viewer.returncode == 0 and sent_quit and b"\x1b[?1049l" in screen, screen[-2000:]
-    os.close(master)
+                viewer.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                viewer.kill()
+                raise AssertionError(f"Playback viewer did not finish: {screen[-2000:]!r}")
+            ready, _, _ = select.select([master], [], [], 0.1)
+            if ready:
+                try:
+                    screen.extend(os.read(master, 65536))
+                except OSError:
+                    pass
+            assert viewer.returncode == 0 and b"\x1b[?1049l" in screen, screen[-2000:]
+        finally:
+            if viewer.poll() is None:
+                viewer.kill()
+                viewer.wait()
+            os.close(master)
+
+    playback_search()
+    playback_export = root / "playback-export"
+    playback_selection(playback_export, "first edit", [(0, 5)], 0, 1)
+    assert (playback_export / "public/output.bin").read_bytes() == b"*****world"
+    assert json.loads((playback_export / "public/redaction.json").read_text())["redactions"] == [
+        {"offset": 0, "length": 5, "reason": "first edit"}
+    ]
+    playback_export_second = root / "playback-export-second"
+    playback_selection(playback_export_second, "second edit", [(5, 10)], 1, 2,
+                       hover_reason="first edit")
+    assert (playback_export_second / "public/output.bin").read_bytes() == b"**********"
+    assert json.loads((playback_export_second / "public/redaction.json").read_text())["redactions"] == [
+        {"offset": 0, "length": 5, "reason": "first edit"},
+        {"offset": 5, "length": 5, "reason": "second edit"},
+    ]
+    run(sys.executable, "-I", playback_export_second / "public/verify.py", language="en")
+    unredacted_export = root / "playback-unredacted-export"
+    playback_selection(unredacted_export, None, [(0, 5), (5, 10)], 2, 0)
+    assert not unredacted_export.exists(), "Unredacting all ranges should not create an export"
+    blank_export = root / "playback-blank-cancel"
+    playback_selection(blank_export, "", [(0, 5)], 0, 1)
+    assert not blank_export.exists(), "A blank reason should cancel the export"
+    esc_export = root / "playback-esc-cancel"
+    playback_selection(esc_export, None, [], 1, 1)
+    assert not esc_export.exists(), "Esc in the reason prompt should cancel the export"
+
     assert (session / "private/tsa-endpoint").read_text().strip() == endpoint
     assert (session / "private/exit.txt").read_text().startswith("exit code 0 after ")
     assert "," not in (session / "private/exit.txt").read_text()
@@ -140,7 +274,7 @@ with tempfile.TemporaryDirectory() as tmp:
         {"offset": offset, "length": 1, "reason": reason}
         for offset, reason in [(3, "Reason A"), (0, "Reason A"), (2, "B:detail"), (1, "B:detail")]
     ]
-    assert (export / "public/output.bin").read_bytes() == b"****o"
+    assert (export / "public/output.bin").read_bytes() == b"****oworld"
     assert (export / "public/signed-tools/README.md").read_bytes() == (session / "public/README.md").read_bytes()
     assert "Verificación de la grabación" in (export / "public/signed-tools/README.md").read_text()
     run(sys.executable, "-I", export / "public/verify.py", language="en")

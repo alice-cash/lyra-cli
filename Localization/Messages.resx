@@ -67,14 +67,19 @@
     <value>Playback verification or generation failed</value>
   </data>
   <data name="PlaybackTerminalRequired" xml:space="preserve"><value>Playback requires an interactive terminal</value></data>
+  <data name="BadPlaybackState" xml:space="preserve"><value>Invalid saved playback redaction state</value></data>
   <data name="PlaybackMarkStart" xml:space="preserve"><value>Space: mark start</value></data>
-  <data name="PlaybackConfirmSelection" xml:space="preserve"><value>Space: confirm selection</value></data>
-  <data name="PlaybackPlayPauseRedact" xml:space="preserve"><value>Space: play/pause   R: redact</value></data>
-  <data name="PlaybackExport" xml:space="preserve"><value>Enter: export ({0})</value></data>
+  <data name="PlaybackMarkEnd" xml:space="preserve"><value>Space: mark end</value></data>
+  <data name="PlaybackPlayPauseRedact" xml:space="preserve"><value>Space: play/pause R: redact /: search n/N: repeat</value></data>
+  <data name="PlaybackControlGlyphs" xml:space="preserve"><value>V: glyphs</value></data>
+  <data name="PlaybackControlDots" xml:space="preserve"><value>V: dots</value></data>
+  <data name="PlaybackSelectedRanges" xml:space="preserve"><value>Redactions: {0}</value></data>
+  <data name="PlaybackFinishRedaction" xml:space="preserve"><value>Esc: finish redaction</value></data>
   <data name="PlaybackUndoQuit" xml:space="preserve"><value>U: undo   Q: quit</value></data>
-  <data name="PlaybackExportConfirmation" xml:space="preserve"><value>Export {0} redactions? [y/N]</value></data>
-  <data name="PlaybackRedactConfirmation" xml:space="preserve"><value>Redact {0} bytes? [y/N]</value></data>
-  <data name="PlaybackReason" xml:space="preserve"><value>Reason (included in export):</value></data>
+  <data name="PlaybackReason" xml:space="preserve"><value>Reason (included in export). Leave blank to cancel; Esc also cancels:</value></data>
+  <data name="PlaybackSearchPrompt" xml:space="preserve"><value>Search: /</value></data>
+  <data name="NoPreviousSearch" xml:space="preserve"><value>No previous search</value></data>
+  <data name="PlaybackSearchNotFound" xml:space="preserve"><value>Pattern not found: {0}</value></data>
   <data xml:space="preserve" name="ProofIncomplete">
     <value>Session proof incomplete</value>
   </data>
@@ -144,7 +149,12 @@ Exit the shell to finalize the recording.
 
 Review and redact interactively
   lyra --playback SESSION
-Press R to select text and use Space to mark the boundaries.
+Press R, then use Space to mark start/end boundaries in pairs. A new range toggles
+highlighted text off where the ranges overlap. Press Esc when finished and enter
+a reason; leave it blank or press Esc to cancel.
+Press / to search; Enter with an empty query repeats the previous search. Use n
+and N to repeat forward and backward.
+In glyph mode, complete terminal escape sequences appear as ◇; backspace appears as ⌫.
 
 Inspect or extract bytes
   lyra --dump SESSION 64:16
