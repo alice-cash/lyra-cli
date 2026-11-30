@@ -73,6 +73,12 @@ internal static class Messages
     public static string ExitSummary(int code, string duration) => Format(nameof(ExitSummary), code, duration);
     public static string CheckpointInterval => Get();
     public static string CheckpointFailed(string details) => Format(nameof(CheckpointFailed), details);
+    public static string SessionStatus(string state, string sessionId, string timestamp) =>
+        Format(nameof(SessionStatus), state, sessionId, timestamp);
+    public static string StatusRecording => Get();
+    public static string StatusCheckpointError => Get();
+    public static string StatusWaiting => Get();
+    public static string StatusSessionInterrupted => Get();
     public static string BadConfig(string line) => Format(nameof(BadConfig), line);
     public static string CannotExecute(string program) => Format(nameof(CannotExecute), program);
     public static string ProgramFailed(string program, string details) => Format(nameof(ProgramFailed), program, details);

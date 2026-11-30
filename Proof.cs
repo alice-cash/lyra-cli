@@ -13,13 +13,17 @@ internal sealed class Proof : IDisposable
     private readonly IncrementalHash roots = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
     private readonly PeriodicTimer timer;
     private readonly Task worker;
+    private readonly Action<string>? timestamped;
+    private readonly Action? checkpointFailed;
     private long signedLength;
     private long length;
     private string previous = new('0', 128);
     private volatile Exception? failure;
 
-    public Proof(string directory)
+    public Proof(string directory, Action<string>? timestamped = null, Action? checkpointFailed = null)
     {
+        this.timestamped = timestamped;
+        this.checkpointFailed = checkpointFailed;
         string? setting = Environment.GetEnvironmentVariable("LYRA_CHECKPOINT_SECONDS");
         int seconds = 15;
         if (setting != null && (!int.TryParse(setting, out seconds) || seconds is < 1 or > 60))
@@ -40,6 +44,7 @@ internal sealed class Proof : IDisposable
         catch (Exception e)
         {
             failure = e;
+            checkpointFailed?.Invoke();
             Console.Error.WriteLine(Messages.CheckpointFailed(e.Message));
         }
     }
@@ -93,6 +98,7 @@ internal sealed class Proof : IDisposable
         Session.Write(blocks, name, Statement(sessionId, checkpoints, end, previous, digest));
         string path = Path.Combine(blocks, name);
         Timestamp.Sign(path);
+        if (timestamped != null) timestamped(Timestamp.ReceiptTime(path));
         previous = Merkle.HashFile(path + Evidence.ReceiptExtension);
         signedLength = end;
     }

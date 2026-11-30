@@ -30,7 +30,11 @@ lyra bash
 # Or run lyra ssh user@host
 ```
 
-Lyra prints the private session directory. Exit the recorded command to finalize it. Every recording requires a timestamp authority. Lyra uses `LYRA_TSA_URL` first, then reads a single endpoint URL from `$XDG_CONFIG_HOME/lyra/tsa-server` (default `~/.config/lyra/tsa-server`). If neither is set, Lyra reports an error before starting the command. Set `LYRA_TSA_CA` to override the system CA bundle.
+Lyra prints the private session directory. In an interactive terminal with tmux installed, Lyra starts a private tmux session. The shell uses the upper pane and the bottom row shows the recording state, session ID, and latest successful TSA timestamp. The footer stays out of the transcript. Without tmux, with redirected input or output, or with an unset or dumb terminal type, Lyra records using the full terminal. Exit the recorded command to finalize it.
+
+Roll the mouse wheel up over the shell to browse earlier output. Scroll back to the bottom or press **q** to return live. Programs that request mouse input receive wheel events directly. Press **Shift+Page Up** to scroll back one page, or **Ctrl+B** followed by **[** to enter scrollback at the current line. Use the arrow keys or Page Up and Page Down to browse, then press **q** to return to live output. Recording continues while you browse. These navigation keys and screen redraws stay out of the transcript. Press **Ctrl+B** twice to send a literal Ctrl+B to the command.
+
+Every recording requires a timestamp authority. Lyra uses `LYRA_TSA_URL` first, then reads a single endpoint URL from `$XDG_CONFIG_HOME/lyra/tsa-server` (default `~/.config/lyra/tsa-server`). If neither is set, Lyra reports an error before starting the command. Set `LYRA_TSA_CA` to override the system CA bundle.
 
 ## Keep an encrypted output archive
 

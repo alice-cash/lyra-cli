@@ -119,6 +119,13 @@
   <data xml:space="preserve" name="CheckpointFailed">
     <value>[lyra] falló el punto de control: {0}</value>
   </data>
+  <data name="SessionStatus" xml:space="preserve">
+    <value>[lyra] {0} | {1} | TSA: {2}</value>
+  </data>
+  <data name="StatusRecording" xml:space="preserve"><value>GRABANDO</value></data>
+  <data name="StatusCheckpointError" xml:space="preserve"><value>ERROR TSA</value></data>
+  <data name="StatusWaiting" xml:space="preserve"><value>pendiente</value></data>
+  <data name="StatusSessionInterrupted" xml:space="preserve"><value>El terminal se cerró antes de que el comando grabado devolviera su código de salida.</value></data>
   <data xml:space="preserve" name="BadConfig">
     <value>línea de configuración no válida: {0}</value>
   </data>

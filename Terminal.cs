@@ -15,7 +15,7 @@ internal static class Terminal
     private static extern int GetWindowSize(int fd, nuint request, out WindowSize size);
 
     [DllImport("libc", EntryPoint = "kill")]
-    private static extern int Signal(int pid, int signal);
+    internal static extern int Signal(int pid, int signal);
 
     public static (int Width, int Height)? Size()
     {
@@ -43,16 +43,27 @@ internal static class Terminal
     // script's command argument is interpreted by a shell. Quote every argv element.
     private static string ShellQuote(string value) => "'" + value.Replace("'", "'\\''") + "'";
 
-    public static async Task<int> Run(string[] args, (int Width, int Height) size, Recorder recorder, RecordingShutdown shutdown)
+    internal static string ScriptCommand(string[] args, string setup = "")
     {
         string executable = FindProgram(args[0]) ?? throw new IOException(Messages.CannotExecute(args[0]));
-        string script = FindProgram("script") ?? throw new IOException(Messages.ScriptRequired);
-        string? shell = Environment.GetEnvironmentVariable("SHELL");
-        var restoreShell = shell == null ? "unset SHELL" : "export SHELL=" + ShellQuote(shell);
         var command = string.Join(" ", args.Skip(1).Prepend(executable).Select(ShellQuote));
+        string? shell = Environment.GetEnvironmentVariable("SHELL");
+        string restoreShell = shell == null ? "unset SHELL" : "export SHELL=" + ShellQuote(shell);
+        return $"{restoreShell}; {setup}exec {command}";
+    }
+
+    public static bool CanShowStatus((int Width, int Height) size) =>
+        size.Height > 1 && !Console.IsInputRedirected && !Console.IsOutputRedirected &&
+        Environment.GetEnvironmentVariable("TERM") is { Length: > 0 } term && term != "dumb" &&
+        FindProgram("tmux") != null && FindProgram("/bin/bash") != null && FindProgram("tee") != null;
+
+    public static async Task<int> Run(string[] args, (int Width, int Height) size, Recorder recorder, RecordingShutdown shutdown)
+    {
+        var command = ScriptCommand(args, $"/usr/bin/stty cols {size.Width} rows {size.Height}; ");
+        string script = FindProgram("script") ?? throw new IOException(Messages.ScriptRequired);
         var start = new ProcessStartInfo(script) { RedirectStandardOutput = true, UseShellExecute = false };
         start.Environment["SHELL"] = "/bin/sh";
-        foreach (var arg in new[] { "-q", "-e", "-c", $"{restoreShell}; /usr/bin/stty cols {size.Width} rows {size.Height}; exec {command}", "/dev/null" })
+        foreach (var arg in new[] { "-q", "-e", "-c", command, "/dev/null" })
             start.ArgumentList.Add(arg);
 
         using var child = new Process { StartInfo = start };

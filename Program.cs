@@ -78,22 +78,28 @@ try
     string[] unavailable = requiredPrograms.Where(name => Terminal.FindProgram(name) == null).ToArray();
     if (unavailable.Length != 0) throw new IOException(Messages.CannotExecute(string.Join(", ", unavailable)));
     string directory = Session.Create();
+    var size = Terminal.Size() ?? (80, 24);
+    var status = Terminal.CanShowStatus(size) ? new SessionStatus(Path.GetFileName(directory)) : null;
+    var ptySize = (size.Width, status == null ? size.Height : size.Height - 1);
     string privateDirectory = Path.Combine(directory, Evidence.Private);
     Session.Write(privateDirectory, Evidence.TsaEndpoint, Timestamp.Authority + "\n");
     using var archive = EncryptedArchive.Start(directory);
-    using var proof = new Proof(directory);
+    Action<string>? timestamped = status == null ? null : status.SetTimestamp;
+    Action? checkpointFailed = status == null ? null : status.SetCheckpointError;
+    using var proof = new Proof(directory, timestamped, checkpointFailed);
     Session.Write(privateDirectory, Evidence.Command, $"{Session.Quote(args[0])} [{string.Join(", ", args.Skip(1).Select(Session.Quote))}]\n");
     Console.Error.WriteLine(Messages.SessionStarted(directory));
 
-    var size = Terminal.Size() ?? (80, 24);
-    using var recorder = new Recorder(privateDirectory, size, proof, archive);
+    using var recorder = new Recorder(privateDirectory, ptySize, proof, archive);
     var clock = Stopwatch.StartNew();
     int code = 1;
     string? archiveFile = null;
     bool captured = false;
     try
     {
-        code = await Terminal.Run(args, size, recorder, shutdown);
+        code = status == null
+            ? await Terminal.Run(args, size, recorder, shutdown)
+            : await StatusTerminal.Run(args, size, recorder, shutdown, status);
         captured = true;
     }
     finally

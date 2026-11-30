@@ -119,6 +119,13 @@
   <data xml:space="preserve" name="CheckpointFailed">
     <value>[lyra] checkpoint failed: {0}</value>
   </data>
+  <data name="SessionStatus" xml:space="preserve">
+    <value>[lyra] {0} | {1} | TSA {2}</value>
+  </data>
+  <data name="StatusRecording" xml:space="preserve"><value>REC</value></data>
+  <data name="StatusCheckpointError" xml:space="preserve"><value>TSA ERROR</value></data>
+  <data name="StatusWaiting" xml:space="preserve"><value>pending</value></data>
+  <data name="StatusSessionInterrupted" xml:space="preserve"><value>The terminal closed before the recorded command returned its exit status.</value></data>
   <data xml:space="preserve" name="BadConfig">
     <value>bad config line: {0}</value>
   </data>
